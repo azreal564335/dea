@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "lastUpdated": "2026-12-02",
+  "project": {
+    "name": "數位小探險家學院 (Digital Explorer Academy)",
+    "repo": "https://github.com/azreal564335/dea",
+    "branch": "main",
+    "localPath": "/home/antigravity/azreal564335/dea",
+    "learners": [
+      {
+        "profileId": "kid-8",
+        "age": 8,
+        "defaultOnFirstVisit": true,
+        "defaults": {
+          "zhuyinFont": true,
+          "bigTapMode": true,
+          "cpmScale": 0.75
+        }
+      },
+      {
+        "profileId": "kid-10",
+        "age": 10,
+        "defaultOnFirstVisit": false
+      }
+    ],
+    "localization": {
+      "primaryLanguage": "zh-TW",
+      "bilingualSupport": "Essential English tech/AI/coding vocab with Web Speech TTS and toggleable 中+EN mode",
+      "typingMethods": [
+        "English Touch-Typing",
+        "Microsoft Bopomofo (微軟注音 / Zhuyin)",
+        "Shift / Win + Space language switching"
+      ]
+    },
+    "constraints": [
+      "Do NOT include any laptop hardware brand names (keep instructions generic to Windows 11 laptops)",
+      "Support both offline single-file HTML (dist/digital_explorer_academy.html) and static web hosting (GitHub + Vercel / Cloudflare Pages)",
+      "Use custom window.UIModal instead of browser alert/prompt/confirm (iframe/sandbox-safe)",
+      "Keep Typing Dojo IME-safe (compositionstart/compositionend) for Microsoft Bopomofo",
+      "Run npm run build && npm test and confirm 0 failures before shipping"
+    ]
+  },
+  "architecture": {
+    "entry": "index.html",
+    "styles": "css/styles.css",
+    "data": {
+      "curriculum": "data/curriculum.js",
+      "typingDrills": "data/typing-drills.js"
+    },
+    "modules": {
+      "app": "js/app.js",
+      "simulators": "js/simulators.js",
+      "typingDojo": "js/typing-dojo.js",
+      "islandScene": "js/island-scene.js",
+      "uiModal": "js/ui-modal.js",
+      "threeVendor": "js/vendor/three.min.js"
+    },
+    "pwa": {
+      "manifest": "manifest.json",
+      "serviceWorker": "sw.js",
+      "cloudSyncApi": "api/progress.js"
+    },
+    "tooling": {
+      "buildScript": "scripts/build-bundle.js",
+      "distBundle": "dist/digital_explorer_academy.html",
+      "testSuite": "tests/run-all-tests.js",
+      "ciWorkflow": ".github/workflows/ci.yml"
+    }
+  },
+  "status": {
+    "buildPassing": true,
+    "testAssertions": 938,
+    "swCacheVersion": "dea-v9",
+    "counts": {
+      "worlds": 7,
+      "lessons": 29,
+      "typingStages": 8,
+      "typingDrills": 36,
+      "badges": 13
+    },
+    "worlds": [
+      { "id": "world-1", "title": "筆電小達人", "lessons": 4 },
+      { "id": "world-2", "title": "網路探險家", "lessons": 5 },
+      { "id": "world-3", "title": "AI 魔法師", "lessons": 6 },
+      { "id": "world-4", "title": "數位創作與程式入門", "lessons": 3 },
+      { "id": "world-5", "title": "Roblox 3D 遊戲工坊", "lessons": 4 },
+      { "id": "world-6", "title": "熱門 Roblox 地圖拆解", "lessons": 4 },
+      { "id": "world-7", "title": "Scratch 積木遊戲創意島", "lessons": 3 }
+    ]
+  },
+  "googleDrive": {
+    "rootFolderName": "G-Agent-folder",
+    "rootFolderId": "1j3Vyy8QhwHEW2fev9I-3VLKwY8lJzjlx",
+    "rootUrl": "https://drive.google.com/drive/folders/1j3Vyy8QhwHEW2fev9I-3VLKwY8lJzjlx",
+    "folders": {
+      "kidsAppLatest": "1Xhiusxzcl8K0jTSN8ZWrqlOOkCISqg3-",
+      "sourceReleases": "1Oc6w0cT3MBSwUNgxrr8hbvets6INrETB",
+      "lessonIdeas": "1IkZ-5RcNXY-W9fF6puSkHa7a_YD0Atg3",
+      "parentGuides": "1vqdEsUzcObUFaf2T7XXOR4r-ULkv7ByH",
+      "kidsWork": "1YHZClEFVO0mf8vC11yB5yG7nVVsocHHc"
+    },
+    "files": {
+      "handoffJson": "1BKdX0KaE2ODNJcPcJ04L4FVcKE0c-q2_",
+      "handoffMdStub": "1enN_SFlasKd1l4kCjSdfYDa1ZBadF985",
+      "kidsAppHtml": "1Fmy0eDXyoFilQ70nkaLi3fFWztbP5DPh",
+      "sourceZip": "1eyUYme8tCAwytYePqqrwU8X0p-HTIadm"
+    }
+  },
+  "roadmap": {
+    "completedPhases": [
+      "Phase 1: Core Platform & Worlds 1-3 (Windows 11, Typing, Internet Safety, AI Magician)",
+      "Phase 2: World 2 Google Maps + World 4 (Slides, Scratch Intro, AI Story) + 3D Floating Islands",
+      "Phase 3: World 5 — Roblox 3D 遊戲工坊 (4 lessons + 4 simulators + Island 5)",
+      "Phase 4: World 6 — 熱門 Roblox 地圖拆解 (4 lessons + 4 simulators + Island 6 + annotated SVG guides)",
+      "Phase 5: World 7 — Scratch 積木遊戲創意島 (3 lessons + 3 simulators + Island 7 + Bopomofo font)",
+      "Phase 6: 13-Item UI Overhaul + Default 8yo Preset (kid-8) + Compact Single-Row Scroll Navbar",
+      "Phase 7: Typing Dojo v2 (3-Col SVG Hands, Scrollbar-Coupled Magnetic Lock-In, 36 Drills / 8 Stages, Weak-Key & Custom Vocab, Meteor Shower)"
+    ],
+    "inProgress": [
+      "Planning next curriculum expansion (evaluating school-aligned Worlds: Science Labs, Visual Math Arcade, School Digital Productivity, Interactive English)"
+    ],
+    "nextSteps": [
+      "Decide target school subjects & grade alignment for new Worlds (ages 8 & 10)",
+      "Collect live feedback from kids on 36-level Typing Dojo (Stage 7/8, Weak-Key, Custom Vocab) on Windows 11 laptops",
+      "Optional: Upgrade Vercel Redis Cloud Sync modal (api/progress.js) with saved family code & auto-sync"
+    ]
+  },
+  "recentChanges": [
+    {
+      "date": "2026-12-02",
+      "summary": "Migrated project handoff from 31KB PROJECT_HANDOFF.md to structured PROJECT_HANDOFF.json (with 5-line .md stub) and added automated JSON/count verification in tests/run-all-tests.js",
+      "tests": 938
+    },
+    {
+      "date": "2026-11-23",
+      "summary": "Expanded Typing Dojo from 22 to 36 drills across 8 stages (Stage 7 Scratch/Roblox commands, Stage 8 AI prompts) + Adaptive Weak-Key & Custom School Vocab modes; bumped sw.js to dea-v9",
+      "tests": 930
+    },
+    {
+      "date": "2026-11-23",
+      "summary": "Coupled Typing Dojo magnetic center lock-in & elastic spring directly to native window.scrollY scrollbar with 3-column single-screen SVG virtual hands",
+      "tests": 795
+    },
+    {
+      "date": "2026-11-22",
+      "summary": "Completed 13-item UI overhaul (collapsible worlds, badges cabinet, learn carousel, dark mode, confetti, read-aloud TTS), default kid-8 preset, and compact scroll header",
+      "tests": 791
+    },
+    {
+      "date": "2026-11-21",
+      "summary": "Launched World 7 (Scratch Game Creator Island) with 3 interactive coding simulators, annotated SVG diagrams, and 3D Island 7",
+      "tests": 709
+    }
+  ],
+  "agentProtocol": {
+    "beforeStart": [
+      "Read PROJECT_HANDOFF.json first",
+      "Check Google Drive folder 03_Lesson_Modules_&_Ideas (1IkZ-5RcNXY-W9fF6puSkHa7a_YD0Atg3) for any new parent notes"
+    ],
+    "checkpointRule": "Update lastUpdated, status, roadmap, and recentChanges (keep latest 5 entries) in PROJECT_HANDOFF.json immediately after each milestone",
+    "beforeFinish": [
+      "Run npm run build && npm test and confirm 0 failures",
+      "Sync PROJECT_HANDOFF.json to Google Drive (gdrive mutate update <googleDrive.files.handoffJson> PROJECT_HANDOFF.json)",
+      "When app code changes: update digital_explorer_academy.html (1Fmy0eDXyoFilQ70nkaLi3fFWztbP5DPh) and digital-explorer-academy.zip (1eyUYme8tCAwytYePqqrwU8X0p-HTIadm) on Google Drive, bump CACHE_NAME in sw.js, and push to GitHub main"
+    ]
+  }
+}

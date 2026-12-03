@@ -970,6 +970,49 @@ async function runTestsForHtml(htmlContent, suiteTitle) {
     'setCustomDrillText("快樂 學習 AI") activates custom-user in chinese-real mode');
   const customPills = window.document.querySelectorAll('#standalone-dojo-mount .dojo-zy-step-pill');
   assert(customPills.length >= 3, `Custom Chinese drill resolves Zhuyin step pills for "快" (${customPills.length})`);
+
+  // 20. Structured JSON Handoff & Stub Validation
+  console.log('\n--- 20. PROJECT_HANDOFF.json Validation ---');
+  const repoDir = path.resolve(__dirname, '..');
+  const handoffJsonPath = path.join(repoDir, 'PROJECT_HANDOFF.json');
+  const handoffMdPath = path.join(repoDir, 'PROJECT_HANDOFF.md');
+  const swPath = path.join(repoDir, 'sw.js');
+  let handoff = null;
+  try {
+    handoff = JSON.parse(fs.readFileSync(handoffJsonPath, 'utf8'));
+  } catch (e) {
+    handoff = null;
+  }
+  assert(!!handoff && handoff.schemaVersion === 1 && !!handoff.status && !!handoff.googleDrive && !!handoff.agentProtocol,
+    'PROJECT_HANDOFF.json parses cleanly with required top-level schema fields');
+  const liveWorldsCount = window.CURRICULUM_WORLDS.length;
+  const liveLessonsCount = window.CURRICULUM_LESSONS.length;
+  const liveStagesCount = window.TYPING_DATA.categories.length;
+  const liveDrillsCount = window.TYPING_DATA.categories.reduce((sum, c) => sum + c.drills.length, 0);
+  assert(handoff && handoff.status.counts.worlds === liveWorldsCount,
+    `PROJECT_HANDOFF.json worlds count (${handoff && handoff.status.counts.worlds}) matches live curriculum (${liveWorldsCount})`);
+  assert(handoff && handoff.status.counts.lessons === liveLessonsCount,
+    `PROJECT_HANDOFF.json lessons count (${handoff && handoff.status.counts.lessons}) matches live curriculum (${liveLessonsCount})`);
+  assert(handoff && handoff.status.counts.typingStages === liveStagesCount,
+    `PROJECT_HANDOFF.json typingStages count (${handoff && handoff.status.counts.typingStages}) matches live typing-drills (${liveStagesCount})`);
+  assert(handoff && handoff.status.counts.typingDrills === liveDrillsCount,
+    `PROJECT_HANDOFF.json typingDrills count (${handoff && handoff.status.counts.typingDrills}) matches live typing-drills (${liveDrillsCount})`);
+  const swSource = fs.readFileSync(swPath, 'utf8');
+  const swMatch = swSource.match(/const CACHE_NAME = ['"]([^'"]+)['"]/);
+  assert(!!swMatch && handoff && handoff.status.swCacheVersion === swMatch[1],
+    `PROJECT_HANDOFF.json swCacheVersion (${handoff && handoff.status.swCacheVersion}) matches sw.js (${swMatch && swMatch[1]})`);
+  const worldsAligned = !!handoff && Array.isArray(handoff.status.worlds) &&
+    handoff.status.worlds.length === liveWorldsCount &&
+    handoff.status.worlds.every((w, idx) => {
+      const liveW = window.CURRICULUM_WORLDS[idx];
+      const liveCount = window.CURRICULUM_LESSONS.filter(l => l.worldId === liveW.id).length;
+      return w.id === liveW.id && w.lessons === liveCount;
+    });
+  assert(worldsAligned, 'PROJECT_HANDOFF.json status.worlds matches live world IDs and per-world lesson counts');
+  const stubContent = fs.readFileSync(handoffMdPath, 'utf8').trim();
+  const stubLines = stubContent.split(/\r?\n/);
+  assert(stubLines.length <= 10 && stubContent.includes('PROJECT_HANDOFF.json'),
+    `PROJECT_HANDOFF.md is a concise stub (${stubLines.length} lines) pointing to PROJECT_HANDOFF.json`);
 }
 
 async function main() {
