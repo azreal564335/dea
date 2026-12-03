@@ -19,7 +19,9 @@ if (!fs.existsSync(distDir)) {
 }
 const artifactPath = path.join(distDir, 'digital_explorer_academy.html');
 
-const cssContent = fs.readFileSync(path.join(srcDir, 'css', 'styles.css'), 'utf8');
+const cssContent = ['styles.css', 'school-3d.css', 'school-immersive.css', 'achievements.css']
+  .map(f => fs.readFileSync(path.join(srcDir, 'css', f), 'utf8'))
+  .join('\n');
 const threeJs = fs.readFileSync(path.join(srcDir, 'js', 'vendor', 'three.min.js'), 'utf8').replace(/<\/script>/gi, '<\\/script>');
 const islandSceneJs = fs.readFileSync(path.join(srcDir, 'js', 'island-scene.js'), 'utf8');
 const schoolMap3dJs = fs.readFileSync(path.join(srcDir, 'js', 'school-map3d.js'), 'utf8');
@@ -32,6 +34,7 @@ const schoolSciSocJs = fs.readFileSync(path.join(srcDir, 'data', 'school-sci-soc
 const typingDojoJs = fs.readFileSync(path.join(srcDir, 'js', 'typing-dojo.js'), 'utf8');
 const simulatorsJs = fs.readFileSync(path.join(srcDir, 'js', 'simulators.js'), 'utf8');
 const schoolAdventureJs = fs.readFileSync(path.join(srcDir, 'js', 'school-adventure.js'), 'utf8');
+const achievementsJs = fs.readFileSync(path.join(srcDir, 'js', 'achievements.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(srcDir, 'js', 'app.js'), 'utf8');
 
 const bundledHtml = `<!DOCTYPE html>
@@ -96,6 +99,9 @@ ${simulatorsJs}
   </script>
   <script>
 ${schoolAdventureJs}
+  </script>
+  <script>
+${achievementsJs}
   </script>
   <script>
 ${appJs}

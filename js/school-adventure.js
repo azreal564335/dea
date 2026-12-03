@@ -18,8 +18,8 @@ window.SchoolAdventure = {
       name: '國語',
       nameEn: 'Chinese',
       icon: '📖',
-      color: '#10b981',
-      islandName: '書本竹林島',
+      color: '#f43f5e',
+      islandName: '文字森林',
       bossName: '文字大魔王',
       bossIcon: '👹',
       blurb: '字音字形、成語修辭與閱讀理解'
@@ -29,8 +29,8 @@ window.SchoolAdventure = {
       name: '數學',
       nameEn: 'Math',
       icon: '📐',
-      color: '#f97316',
-      islandName: '算數火山島',
+      color: '#3b82f6',
+      islandName: '數字火山',
       bossName: '數字大魔王',
       bossIcon: '🌋',
       blurb: '四則、分數、幾何與速率（無限出題！）'
@@ -40,8 +40,8 @@ window.SchoolAdventure = {
       name: '英文',
       nameEn: 'English',
       icon: '🔤',
-      color: '#0ea5e9',
-      islandName: '字母潟湖島',
+      color: '#8b5cf6',
+      islandName: 'ABC 字母島',
       bossName: '字母大魔王',
       bossIcon: '🐙',
       blurb: '單字、句型、英文發音聽力與對話'
@@ -51,8 +51,8 @@ window.SchoolAdventure = {
       name: '自然',
       nameEn: 'Science',
       icon: '🔬',
-      color: '#8b5cf6',
-      islandName: '蘑菇實驗島',
+      color: '#10b981',
+      islandName: '探險叢林',
       bossName: '叢林大魔王',
       bossIcon: '🧪',
       blurb: '生物、電路、月相星空、熱與機械'
@@ -63,7 +63,7 @@ window.SchoolAdventure = {
       nameEn: 'Social Studies',
       icon: '🗺️',
       color: '#eab308',
-      islandName: '歷史城堡島',
+      islandName: '寶島城堡',
       bossName: '城堡大魔王',
       bossIcon: '🏰',
       blurb: '家鄉、臺灣歷史地理、公民與永續'
@@ -95,9 +95,11 @@ window.SchoolAdventure = {
   GACHA_COST: 30,
 
   subView: 'map', // 'map' | 'quiz' | 'wrong' | 'gacha' | 'train'
-  selectedSubject: 'math',
+  selectedSubject: 'chinese',
   wrongFilter: 'all',
   expandedKeyPointsUnit: null,
+  activeSheet: null, // null | 'units' | 'tasks' | 'leaderboard' | 'more'
+  _eventsBound: false,
   lastGachaResult: null,
   session: null,
 
@@ -136,7 +138,11 @@ window.SchoolAdventure = {
       dailyDate: '',
       dailyDone: false,
       schoolXp: 0,
-      totalCorrect: 0
+      totalCorrect: 0,
+      seenTrain: false,
+      wrongFixed: 0,
+      todayCorrectDate: '',
+      todayCorrect: 0
     };
   },
 
@@ -176,7 +182,11 @@ window.SchoolAdventure = {
       dailyDate: typeof raw.dailyDate === 'string' ? raw.dailyDate.slice(0, 16) : '',
       dailyDone: !!raw.dailyDone,
       schoolXp: (typeof raw.schoolXp === 'number' && Number.isFinite(raw.schoolXp) && raw.schoolXp >= 0) ? Math.min(Math.floor(raw.schoolXp), 999999) : 0,
-      totalCorrect: (typeof raw.totalCorrect === 'number' && Number.isFinite(raw.totalCorrect) && raw.totalCorrect >= 0) ? Math.floor(raw.totalCorrect) : 0
+      totalCorrect: (typeof raw.totalCorrect === 'number' && Number.isFinite(raw.totalCorrect) && raw.totalCorrect >= 0) ? Math.floor(raw.totalCorrect) : 0,
+      seenTrain: !!raw.seenTrain,
+      wrongFixed: (typeof raw.wrongFixed === 'number' && Number.isFinite(raw.wrongFixed) && raw.wrongFixed >= 0) ? Math.floor(raw.wrongFixed) : 0,
+      todayCorrectDate: typeof raw.todayCorrectDate === 'string' ? raw.todayCorrectDate.slice(0, 16) : '',
+      todayCorrect: (typeof raw.todayCorrect === 'number' && Number.isFinite(raw.todayCorrect) && raw.todayCorrect >= 0) ? Math.floor(raw.todayCorrect) : 0
     };
   },
 
@@ -188,10 +198,19 @@ window.SchoolAdventure = {
     } else {
       p.school = this.sanitizeSchoolState(p.school, p.id);
     }
-    if (p.school.dailyDate && p.school.dailyDate !== this.todayKey()) {
+    const tk = this.todayKey();
+    if (p.school.dailyDate && p.school.dailyDate !== tk) {
       p.school.dailyDone = false;
     }
+    if (p.school.todayCorrectDate && p.school.todayCorrectDate !== tk) {
+      p.school.todayCorrect = 0;
+    }
     return p.school;
+  },
+
+  getTodayCorrect(st) {
+    const s = st || this.getState();
+    return s.todayCorrectDate === this.todayKey() ? (s.todayCorrect || 0) : 0;
   },
 
   saveState() {
@@ -208,22 +227,75 @@ window.SchoolAdventure = {
     return this.PETS.find(p => p.id === petId) || this.PETS[0];
   },
 
+  RANKS: [
+    { min: 0, lv: 1, title: '🎒 書包新手' },
+    { min: 120, lv: 2, title: '✏️ 鉛筆見習生' },
+    { min: 300, lv: 3, title: '📚 圖書小達人' },
+    { min: 550, lv: 4, title: '🔬 實驗探險員' },
+    { min: 900, lv: 5, title: '🧭 全科領航員' },
+    { min: 1350, lv: 6, title: '⚔️ 島嶼勇者' },
+    { min: 1900, lv: 7, title: '🏆 黃金學霸' },
+    { min: 2600, lv: 8, title: '🌟 浮空島傳奇' }
+  ],
+
   getRank(schoolXp) {
-    const levels = [
-      { min: 0, lv: 1, title: '🎒 書包新手' },
-      { min: 120, lv: 2, title: '✏️ 鉛筆見習生' },
-      { min: 300, lv: 3, title: '📚 圖書小達人' },
-      { min: 550, lv: 4, title: '🔬 實驗探險員' },
-      { min: 900, lv: 5, title: '🧭 全科領航員' },
-      { min: 1350, lv: 6, title: '⚔️ 島嶼勇者' },
-      { min: 1900, lv: 7, title: '🏆 黃金學霸' },
-      { min: 2600, lv: 8, title: '🌟 浮空島傳奇' }
-    ];
+    const levels = this.RANKS;
     let current = levels[0];
     for (const item of levels) {
       if (schoolXp >= item.min) current = item;
     }
     return current;
+  },
+
+  getRankProgress(schoolXp) {
+    const levels = this.RANKS;
+    let idx = 0;
+    for (let i = 0; i < levels.length; i++) {
+      if (schoolXp >= levels[i].min) idx = i;
+    }
+    const current = levels[idx];
+    const next = levels[idx + 1] || null;
+    const pct = next
+      ? Math.min(100, Math.max(0, Math.round(((schoolXp - current.min) / Math.max(1, next.min - current.min)) * 100)))
+      : 100;
+    return { current, next, pct };
+  },
+
+  getHudMilestoneProgress(st, profile) {
+    const rankProg = this.getRankProgress(st.schoolXp);
+    const power = this.getPower(profile);
+    const nextMs = (window.Achievements && typeof window.Achievements.getNextMilestone === 'function')
+      ? window.Achievements.getNextMilestone(profile)
+      : null;
+
+    if (nextMs && typeof nextMs.power === 'number' && Number.isFinite(nextMs.power) && nextMs.power > 0) {
+      const milestones = (window.Achievements && typeof window.Achievements.getMilestones === 'function')
+        ? window.Achievements.getMilestones()
+        : [];
+      let prevPower = 0;
+      if (Array.isArray(milestones)) {
+        for (const m of milestones) {
+          if (m && typeof m.power === 'number' && m.power <= power && m.power < nextMs.power && m.power > prevPower) {
+            prevPower = m.power;
+          }
+        }
+      }
+      const span = Math.max(1, nextMs.power - prevPower);
+      const pct = Math.min(100, Math.max(0, Math.round(((power - prevPower) / span) * 100)));
+      return {
+        pct,
+        label: `下一里程碑 ⚔️ ${nextMs.power} (${power}/${nextMs.power})`,
+        targetPower: nextMs.power
+      };
+    }
+
+    return {
+      pct: rankProg.pct,
+      label: rankProg.next
+        ? `下一等級 Lv.${rankProg.next.lv} ${rankProg.next.title} (${st.schoolXp}/${rankProg.next.min} XP)`
+        : '已達最高探險等級！',
+      targetRank: rankProg.next
+    };
   },
 
   // --------------------------------------------------------------------------
@@ -288,10 +360,42 @@ window.SchoolAdventure = {
     return result;
   },
 
+  getUnitProgressForGrade(grade) {
+    const st = this.getState();
+    const progress = {};
+    for (const s of this.SUBJECTS) {
+      const units = this.getUnits(s.id, grade);
+      progress[s.id] = units.map((u, idx) => {
+        const stars = st.unitStars[u.id] || 0;
+        const prevStars = idx > 0 ? (st.unitStars[units[idx - 1].id] || 0) : 0;
+        return {
+          index: idx,
+          stars,
+          unlocked: idx === 0 || prevStars >= 1
+        };
+      });
+    }
+    return progress;
+  },
+
   getTotalStars() {
     const st = this.getState();
     return Object.values(st.unitStars).reduce((sum, v) => sum + (Number(v) || 0), 0);
   },
+
+  /**
+   * ⚔️ Power (戰力) — shared formula used by HUD, leaderboard & milestone road.
+   * power = schoolXp + 5 × total unit stars + 20 × bosses cleared.
+   * Accepts any profile (defaults to active profile) so kid-8 vs kid-10 can be compared.
+   */
+  getPower(profile) {
+    const p = profile || (window.AppState ? window.AppState.getProfile() : null);
+    const school = (p && p.school) || {};
+    const stars = Object.values(school.unitStars || {}).reduce((sum, v) => sum + (Number(v) || 0), 0);
+    const bosses = Object.values(school.bossCleared || {}).filter(Boolean).length;
+    return Math.max(0, Math.round((Number(school.schoolXp) || 0) + stars * 5 + bosses * 20));
+  },
+
 
   shuffleArray(arr) {
     const copy = arr.slice();
@@ -323,7 +427,7 @@ window.SchoolAdventure = {
   },
 
   // --------------------------------------------------------------------------
-  // ACTIONS: NAVIGATION, GRADE, SUBJECT
+  // ACTIONS: NAVIGATION, GRADE, SUBJECT, SHEETS
   // --------------------------------------------------------------------------
   setGrade(grade) {
     const g = Number(grade);
@@ -332,7 +436,16 @@ window.SchoolAdventure = {
     st.grade = g;
     this.expandedKeyPointsUnit = null;
     this.saveState();
-    this.render();
+    if (this.subView === 'map' && document.getElementById('school-bottom-island-card')) {
+      document.querySelectorAll('.school-grade-pill').forEach((btn) => {
+        const active = Number(btn.getAttribute('data-grade')) === g;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      this.updateMapPanelOnly();
+    } else {
+      this.render();
+    }
   },
 
   selectSubject(subjectId, from3D = false) {
@@ -358,6 +471,14 @@ window.SchoolAdventure = {
 
   setSubView(view) {
     this.stopSpeech();
+    this.activeSheet = null;
+    if (view === 'train') {
+      const st = this.getState();
+      if (!st.seenTrain) {
+        st.seenTrain = true;
+        this.saveState();
+      }
+    }
     if (view !== 'map' && window.SchoolMap3D && typeof window.SchoolMap3D.destroy === 'function') {
       window.SchoolMap3D.destroy();
     }
@@ -366,6 +487,105 @@ window.SchoolAdventure = {
       this.session = null;
     }
     this.render();
+  },
+
+  openUnitSheet() {
+    this.openSheet('units');
+  },
+
+  openSheet(sheetName) {
+    if (sheetName !== 'units' && this.activeSheet === sheetName) {
+      this.closeSheet();
+      return;
+    }
+    this.activeSheet = sheetName;
+    this.renderSheetHost();
+    this.syncDockActiveState();
+  },
+
+  closeSheet() {
+    if (!this.activeSheet) return;
+    this.activeSheet = null;
+    this.renderSheetHost();
+    this.syncDockActiveState();
+  },
+
+  handleBackdropClick(event) {
+    if (event && event.target === event.currentTarget) {
+      this.closeSheet();
+    }
+  },
+
+  syncDockActiveState() {
+    document.querySelectorAll('.school-dock-item[data-dock]').forEach((btn) => {
+      const key = btn.getAttribute('data-dock');
+      btn.classList.toggle('active', !!this.activeSheet && key === this.activeSheet);
+    });
+  },
+
+  openSubjectWrong(subjectId) {
+    const st = this.getState();
+    const hasForSub = st.wrongBank.some(w => w.subject === subjectId);
+    this.closeSheet();
+    if (hasForSub) {
+      this.startWrongReview(subjectId);
+    } else {
+      this.wrongFilter = subjectId || 'all';
+      this.setSubView('wrong');
+    }
+  },
+
+  toggleDarkModeFromSheet() {
+    if (window.AppState && typeof window.AppState.toggleDarkMode === 'function') {
+      window.AppState.toggleDarkMode();
+    }
+    this.updateMapPanelOnly();
+    this.renderSheetHost();
+  },
+
+  toggleSoundFromSheet() {
+    if (window.AppState && typeof window.AppState.toggleSound === 'function') {
+      window.AppState.toggleSound();
+    }
+    this.renderSheetHost();
+  },
+
+  toggleZhuyinFromSheet() {
+    if (window.AppState && typeof window.AppState.toggleZhuyinFont === 'function') {
+      window.AppState.toggleZhuyinFont();
+    }
+  },
+
+  bindGlobalEvents() {
+    if (this._eventsBound || typeof document === 'undefined') return;
+    this._eventsBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (!window.AppState || window.AppState.currentView !== 'school' || this.subView !== 'map') {
+        return;
+      }
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const modalOverlay = document.getElementById('ui-modal-overlay');
+      if (modalOverlay && modalOverlay.style.display && modalOverlay.style.display !== 'none') return;
+
+      if (e.key === 'Escape') {
+        if (this.activeSheet) {
+          e.preventDefault();
+          this.closeSheet();
+        }
+        return;
+      }
+      if (this.activeSheet) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const delta = e.key === 'ArrowLeft' ? -1 : 1;
+        if (window.SchoolMap3D && typeof window.SchoolMap3D.rotateStep === 'function') {
+          window.SchoolMap3D.rotateStep(delta);
+        } else {
+          this.rotate3D(delta);
+        }
+      }
+    });
   },
 
   toggleKeyPoints(unitId) {
@@ -567,6 +787,7 @@ window.SchoolAdventure = {
 
   launchSession(cfg) {
     this.stopSpeech();
+    this.activeSheet = null;
     if (window.SchoolMap3D && typeof window.SchoolMap3D.destroy === 'function') {
       window.SchoolMap3D.destroy();
     }
@@ -644,8 +865,19 @@ window.SchoolAdventure = {
       if (s.mode === 'boss' && s.bossHp > 0) {
         s.bossHp = Math.max(0, s.bossHp - 1);
       }
+      const st = this.getState();
+      const tk = this.todayKey();
+      if (st.todayCorrectDate !== tk) {
+        st.todayCorrectDate = tk;
+        st.todayCorrect = 0;
+      }
+      st.todayCorrect += 1;
       if (s.mode === 'wrong') {
-        if (this.removeWrongQuestion(qObj)) s.clearedWrongs += 1;
+        if (this.removeWrongQuestion(qObj)) {
+          s.clearedWrongs += 1;
+          const stAfter = this.getState();
+          stAfter.wrongFixed = (stAfter.wrongFixed || 0) + 1;
+        }
       }
       if (window.AppState && typeof window.AppState.playSuccessSound === 'function') {
         window.AppState.playSuccessSound();
@@ -748,6 +980,12 @@ window.SchoolAdventure = {
       window.AppState.triggerLessonCelebration(xpEarned);
     }
     this.render();
+    if (window.Achievements && typeof window.Achievements.recordActivity === 'function') {
+      window.Achievements.recordActivity();
+    }
+    if (window.Achievements && typeof window.Achievements.checkAndCelebrate === 'function') {
+      window.Achievements.checkAndCelebrate('school');
+    }
   },
 
   replaySession() {
@@ -794,6 +1032,12 @@ window.SchoolAdventure = {
       window.AppState.playSuccessSound();
     }
     this.render();
+    if (window.Achievements && typeof window.Achievements.recordActivity === 'function') {
+      window.Achievements.recordActivity();
+    }
+    if (window.Achievements && typeof window.Achievements.checkAndCelebrate === 'function') {
+      window.Achievements.checkAndCelebrate('school');
+    }
   },
 
   equipPet(petId) {
@@ -823,6 +1067,11 @@ window.SchoolAdventure = {
     const mainEl = targetEl || document.getElementById('app-main');
     if (!mainEl) return;
 
+    const isImmersive = (!window.AppState || window.AppState.currentView === 'school') && this.subView === 'map';
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('school-immersive', !!isImmersive);
+    }
+
     if (this.subView === 'quiz' && this.session) {
       mainEl.innerHTML = this.renderQuizView();
       return;
@@ -842,6 +1091,7 @@ window.SchoolAdventure = {
 
     mainEl.innerHTML = this.renderMapView();
     this.mount3DScene();
+    this.bindGlobalEvents();
   },
 
   mount3DScene() {
@@ -849,10 +1099,14 @@ window.SchoolAdventure = {
     if (!mountEl || !window.SchoolMap3D) return;
     const st = this.getState();
     const stats = this.getSubjectStatsForGrade(st.grade);
+    const unitProgress = this.getUnitProgressForGrade(st.grade);
+    const darkMode = !!(window.AppState && window.AppState.darkMode);
     window.SchoolMap3D.mount('school-3d-canvas', {
       selectedSubject: this.selectedSubject,
       subjectStats: stats,
       grade: st.grade,
+      unitProgress,
+      darkMode,
       onSelectSubject: (subId) => {
         this.selectSubject(subId, true);
       }
@@ -860,179 +1114,529 @@ window.SchoolAdventure = {
   },
 
   updateMapPanelOnly() {
-    const panelEl = document.getElementById('school-subject-panel');
-    const chipsEl = document.getElementById('school-subject-chips');
-    if (!panelEl) {
+    const cardEl = document.getElementById('school-bottom-island-card');
+    const dotsEl = document.getElementById('school-carousel-dots');
+    if (!cardEl) {
       this.render();
       return;
     }
     const st = this.getState();
     const stats = this.getSubjectStatsForGrade(st.grade);
-    if (chipsEl) {
-      chipsEl.innerHTML = this.renderSubjectChipsHtml(stats);
+    const unitProgress = this.getUnitProgressForGrade(st.grade);
+    const darkMode = !!(window.AppState && window.AppState.darkMode);
+
+    cardEl.innerHTML = this.renderBottomIslandCardHtml(st, stats);
+    if (dotsEl) {
+      dotsEl.innerHTML = this.renderCarouselDotsHtml();
     }
-    panelEl.innerHTML = this.renderSelectedSubjectPanelHtml(st, stats);
+    if (this.activeSheet === 'units' || this.activeSheet === 'tasks') {
+      this.renderSheetHost(st, stats);
+    }
     if (window.SchoolMap3D && typeof window.SchoolMap3D.updateStats === 'function') {
-      window.SchoolMap3D.updateStats(stats, st.grade);
+      window.SchoolMap3D.updateStats(stats, st.grade, unitProgress, darkMode);
     }
   },
 
+  renderSheetHost(stArg, statsArg) {
+    const hostEl = document.getElementById('school-sheet-host');
+    if (!hostEl) return;
+    const st = stArg || this.getState();
+    const stats = statsArg || this.getSubjectStatsForGrade(st.grade);
+    hostEl.innerHTML = this.renderActiveSheetHtml(st, stats);
+  },
+
   renderHudBar(st) {
-    const profile = window.AppState ? window.AppState.getProfile() : { avatar: '🦊', name: '探險家' };
+    const profile = window.AppState ? window.AppState.getProfile() : { id: 'kid-8', avatar: '🦊', name: '探險家' };
     const rank = this.getRank(st.schoolXp);
     const pet = this.getPetMeta(st.activePet);
-    const totalStars = this.getTotalStars();
-    const dailyDoneToday = st.dailyDate === this.todayKey() && st.dailyDone;
+    const power = this.getPower(profile);
+    const msProg = this.getHudMilestoneProgress(st, profile);
 
     return `
       <div class="school-hud-bar">
-        <div class="school-hud-left">
+        <div class="school-hud-left" title="${this.esc(msProg.label)}">
           <div class="school-hud-avatar">${profile.avatar}</div>
-          <div>
+          <div class="school-hud-identity">
             <div class="school-hud-name">
-              ${this.esc(profile.name)}
+              <span>${this.esc(profile.name)}</span>
               <span class="school-rank-pill">Lv.${rank.lv} ${rank.title}</span>
             </div>
-            <div class="school-hud-sub">
-              學伴：${pet.icon} ${pet.name} ・ 108 課綱國小三～六年級全科浮空島
+            <div class="school-hud-sub" aria-label="${this.esc(msProg.label)}">
+              <div class="school-hud-progress-track">
+                <div class="school-hud-progress-fill" style="width:${msProg.pct}%"></div>
+              </div>
+              <span class="school-hud-pet-mini">${pet.icon} ${pet.name}</span>
             </div>
           </div>
         </div>
 
-        <div class="school-hud-stats">
-          <span class="school-stat-chip">⭐ ${totalStars} 顆星</span>
-          <span class="school-stat-chip school-coin-chip">🪙 ${st.coins} 金幣</span>
-          <span class="school-stat-chip">✅ 答對 ${st.totalCorrect} 題</span>
-        </div>
-      </div>
-
-      <div class="school-toolbar">
-        <div class="school-grade-pills" role="tablist" aria-label="年級切換">
-          ${this.GRADES.map(g => `
-            <button type="button"
-                    class="school-grade-btn ${st.grade === g.grade ? 'active' : ''}"
-                    data-grade="${g.grade}"
-                    onclick="window.SchoolAdventure.setGrade(${g.grade})">
-              ${g.label} <span class="en-sub">${g.labelEn}</span>
-            </button>
-          `).join('')}
+        <div class="school-hud-center">
+          <div class="school-grade-pills" role="tablist" aria-label="年級切換">
+            ${this.GRADES.map(g => `
+              <button type="button"
+                      class="school-grade-pill ${st.grade === g.grade ? 'active' : ''}"
+                      data-grade="${g.grade}"
+                      aria-selected="${st.grade === g.grade ? 'true' : 'false'}"
+                      onclick="window.SchoolAdventure.setGrade(${g.grade})">
+                ${g.label}
+              </button>
+            `).join('')}
+          </div>
+          <div class="school-hud-hint">左右滑動轉動島嶼</div>
         </div>
 
-        <div class="school-action-pills">
-          <button type="button" class="school-action-btn school-daily-btn ${dailyDoneToday ? 'done' : ''}"
-                  onclick="window.SchoolAdventure.startDailyArena()">
-            🔥 每日修練場 <span class="school-badge-tag">${dailyDoneToday ? '已領' : 'EXP ×2'}</span>
+        <div class="school-hud-right school-hud-stats">
+          <button type="button"
+                  class="school-hud-power"
+                  onclick="window.SchoolAdventure.openSheet('tasks')"
+                  aria-label="目前戰力 ${power}">
+            ⚔️ ${power}
           </button>
-          <button type="button" class="school-action-btn"
-                  onclick="window.SchoolAdventure.setSubView('train')">
-            🎯 專項修練
-          </button>
-          <button type="button" class="school-action-btn"
-                  onclick="window.SchoolAdventure.setSubView('wrong')">
-            📕 錯題本 <span class="school-badge-tag">${st.wrongBank.length}</span>
-          </button>
-          <button type="button" class="school-action-btn"
-                  onclick="window.SchoolAdventure.setSubView('gacha')">
-            🥚 寵物扭蛋 <span class="school-badge-tag">${st.pets.length}/${this.PETS.length}</span>
+          <button type="button"
+                  class="school-hud-coins"
+                  onclick="window.SchoolAdventure.setSubView('gacha')"
+                  aria-label="目前金幣 ${st.coins}">
+            🪙 ${st.coins}
           </button>
         </div>
       </div>
     `;
   },
 
-  renderSubjectChipsHtml(stats) {
-    return this.SUBJECTS.map((s) => {
-      const stInfo = stats[s.id] || { stars: 0, maxStars: 12, bossCleared: false };
-      return `
+  renderBottomIslandCardHtml(st, stats) {
+    const meta = this.getSubjectMeta(this.selectedSubject);
+    const units = this.getUnits(meta.id, st.grade);
+    const sStat = stats[meta.id] || { stars: 0, maxStars: units.length * 3, bossCleared: false };
+    const firstUnfinishedIdx = units.findIndex(u => !(st.unitStars[u.id] > 0));
+    const layerNum = units.length === 0 ? 1 : (firstUnfinishedIdx === -1 ? units.length : firstUnfinishedIdx + 1);
+    const pct = sStat.maxStars > 0 ? Math.min(100, Math.round((sStat.stars / sStat.maxStars) * 100)) : 0;
+
+    return `
+      <div class="school-island-card" style="--sub-color: ${meta.color};">
+        <div class="school-island-icon" aria-hidden="true">${meta.icon}</div>
+        <div class="school-island-info">
+          <div class="school-island-title-row">
+            <h2 class="school-island-name">${this.esc(meta.islandName)}</h2>
+            ${sStat.bossCleared ? '<span class="school-island-crown">👑 已通關</span>' : ''}
+          </div>
+          <div class="school-island-meta">${st.grade} 年級${meta.name}・第 ${layerNum} 層｜${this.esc(meta.blurb)}</div>
+          <div class="school-island-progress-row">
+            <div class="school-island-progress-track" aria-label="星星進度 ${sStat.stars} / ${sStat.maxStars}">
+              <div class="school-island-progress-fill" style="width:${pct}%"></div>
+            </div>
+            <span class="school-island-stars">⭐ ${sStat.stars}/${sStat.maxStars}</span>
+          </div>
+        </div>
         <button type="button"
-                class="school-subject-chip ${this.selectedSubject === s.id ? 'active' : ''}"
-                style="--sub-color: ${s.color};"
-                data-subject="${s.id}"
-                onclick="window.SchoolAdventure.selectSubject('${s.id}')">
-          <span>${s.icon} ${s.name}</span>
-          <span class="school-chip-stars">⭐${stInfo.stars}/${stInfo.maxStars}${stInfo.bossCleared ? ' 👑' : ''}</span>
+                class="school-enter-btn"
+                onclick="window.SchoolAdventure.openUnitSheet()">
+          進入
         </button>
-      `;
-    }).join('');
+      </div>
+    `;
   },
 
-  renderSelectedSubjectPanelHtml(st, stats) {
+  renderCarouselDotsHtml() {
+    return this.SUBJECTS.map((s) => `
+      <button type="button"
+              class="school-carousel-dot ${this.selectedSubject === s.id ? 'active' : ''}"
+              data-subject="${s.id}"
+              aria-label="${s.name} ${s.islandName}"
+              aria-selected="${this.selectedSubject === s.id ? 'true' : 'false'}"
+              onclick="window.SchoolAdventure.selectSubject('${s.id}')"></button>
+    `).join('');
+  },
+
+  renderDockHtml(st) {
+    const wrongCount = st.wrongBank.length;
+    const canGacha = st.coins >= this.GACHA_COST;
+    return `
+      <nav class="school-dock" aria-label="冒險功能列">
+        <button type="button"
+                class="school-dock-item ${this.activeSheet === 'tasks' ? 'active' : ''}"
+                data-dock="tasks"
+                onclick="window.SchoolAdventure.openSheet('tasks')">
+          <span class="school-dock-icon">📋</span>
+          <span class="school-dock-label">任務</span>
+        </button>
+        <button type="button"
+                class="school-dock-item"
+                data-dock="wrong"
+                onclick="window.SchoolAdventure.setSubView('wrong')">
+          <span class="school-dock-icon">❌</span>
+          <span class="school-dock-label">錯題</span>
+          ${wrongCount > 0 ? `<span class="school-dock-badge">${wrongCount}</span>` : ''}
+        </button>
+        <button type="button"
+                class="school-dock-item"
+                data-dock="dojo"
+                onclick="window.AppState && window.AppState.navigate('dojo')">
+          <span class="school-dock-icon">✍️</span>
+          <span class="school-dock-label">寫字</span>
+        </button>
+        <button type="button"
+                class="school-dock-item"
+                data-dock="gacha"
+                onclick="window.SchoolAdventure.setSubView('gacha')">
+          <span class="school-dock-icon">🎰</span>
+          <span class="school-dock-label">扭蛋</span>
+          ${canGacha ? '<span class="school-dock-dot" aria-label="金幣足夠可扭蛋"></span>' : ''}
+        </button>
+        <button type="button"
+                class="school-dock-item ${this.activeSheet === 'leaderboard' ? 'active' : ''}"
+                data-dock="leaderboard"
+                onclick="window.SchoolAdventure.openSheet('leaderboard')">
+          <span class="school-dock-icon">🏆</span>
+          <span class="school-dock-label">排行</span>
+        </button>
+        <button type="button"
+                class="school-dock-item ${this.activeSheet === 'more' ? 'active' : ''}"
+                data-dock="more"
+                onclick="window.SchoolAdventure.openSheet('more')">
+          <span class="school-dock-icon">☰</span>
+          <span class="school-dock-label">更多</span>
+        </button>
+      </nav>
+    `;
+  },
+
+  renderActiveSheetHtml(st, stats) {
+    if (!this.activeSheet) return '';
+    if (this.activeSheet === 'units') return this.renderUnitSheetHtml(st, stats);
+    if (this.activeSheet === 'tasks') return this.renderTasksSheetHtml(st);
+    if (this.activeSheet === 'leaderboard') return this.renderLeaderboardSheetHtml();
+    if (this.activeSheet === 'more') return this.renderMoreSheetHtml();
+    return '';
+  },
+
+  renderUnitSheetHtml(st, stats) {
     const meta = this.getSubjectMeta(this.selectedSubject);
     const units = this.getUnits(meta.id, st.grade);
     const sStat = stats[meta.id] || { stars: 0, maxStars: units.length * 3, bossCleared: false };
     const bossKey = `${meta.id}-g${st.grade}`;
     const bossRecord = st.bossCleared[bossKey];
+    const subjectWrongCount = st.wrongBank.filter(w => w.subject === meta.id).length;
 
     return `
-      <div class="school-subject-card" style="--sub-color: ${meta.color};">
-        <div class="school-subject-head">
-          <div>
-            <div class="school-subject-kicker">${st.grade}年級・${meta.islandName} <span class="en-sub">${meta.nameEn}</span></div>
-            <h2 class="school-subject-title">${meta.icon} ${meta.name}冒險島</h2>
-            <p class="school-subject-blurb">${meta.blurb}</p>
+      <div class="school-sheet-backdrop is-open" onclick="window.SchoolAdventure.handleBackdropClick(event)">
+        <div class="school-sheet school-unit-sheet is-open"
+             role="dialog"
+             aria-modal="true"
+             aria-label="${this.esc(meta.islandName)}單元關卡"
+             style="--sub-color: ${meta.color};">
+          <div class="school-sheet-handle" aria-hidden="true"></div>
+          <div class="school-sheet-header">
+            <div class="school-sheet-title-wrap">
+              <div class="school-subject-kicker">${st.grade}年級・${meta.name} <span class="en-sub">${meta.nameEn}</span></div>
+              <h2 class="school-sheet-title">${meta.icon} ${this.esc(meta.islandName)}</h2>
+              <p class="school-sheet-sub">${this.esc(meta.blurb)} ・ ⭐ ${sStat.stars}/${sStat.maxStars}</p>
+            </div>
+            <button type="button" class="school-sheet-close" aria-label="關閉" onclick="window.SchoolAdventure.closeSheet()">✕</button>
           </div>
-          <div class="school-subject-progress">
-            <div class="school-progress-stars">⭐ ${sStat.stars} / ${sStat.maxStars}</div>
-            <div class="school-progress-sub">已過關 ${sStat.completedUnits} / ${sStat.totalUnits} 單元</div>
-          </div>
-        </div>
 
-        <div class="school-units-grid">
-          ${units.map((u, idx) => {
-            const earned = st.unitStars[u.id] || 0;
-            const starsHtml = [1, 2, 3].map(n => `<span class="${n <= earned ? 'star-on' : 'star-off'}">★</span>`).join('');
-            const isOpen = this.expandedKeyPointsUnit === u.id;
-            return `
-              <div class="school-unit-card ${earned > 0 ? 'completed' : ''}">
-                <div class="school-unit-top">
-                  <span class="school-unit-num">單元 ${u.unitNum || idx + 1}</span>
-                  <div class="school-unit-stars" aria-label="${earned}顆星">${starsHtml}</div>
-                </div>
-                <div class="school-unit-name">${u.icon || meta.icon} ${this.esc(u.name)}</div>
-                <div class="school-unit-en en-sub">${this.esc(u.nameEn || '')}</div>
-                <p class="school-unit-summary">${this.esc(u.summary || '')}</p>
-                ${isOpen && Array.isArray(u.keyPoints) && u.keyPoints.length ? `
-                  <div class="school-keypoints-box">
-                    <div class="school-keypoints-title">📝 單元重點小抄：</div>
-                    <ul>
-                      ${u.keyPoints.map(kp => `<li>${this.esc(kp)}</li>`).join('')}
-                    </ul>
+          <div class="school-sheet-body">
+            <div class="school-units-grid">
+              ${units.map((u, idx) => {
+                const earned = st.unitStars[u.id] || 0;
+                const starsHtml = [1, 2, 3].map(n => `<span class="${n <= earned ? 'star-on' : 'star-off'}">★</span>`).join('');
+                const isOpen = this.expandedKeyPointsUnit === u.id;
+                return `
+                  <div class="school-unit-card ${earned > 0 ? 'completed' : ''}">
+                    <div class="school-unit-top">
+                      <span class="school-unit-num">單元 ${u.unitNum || idx + 1}</span>
+                      <div class="school-unit-stars" aria-label="${earned}顆星">${starsHtml}</div>
+                    </div>
+                    <div class="school-unit-name">${u.icon || meta.icon} ${this.esc(u.name)}</div>
+                    <div class="school-unit-en en-sub">${this.esc(u.nameEn || '')}</div>
+                    <p class="school-unit-summary">${this.esc(u.summary || '')}</p>
+                    ${isOpen && Array.isArray(u.keyPoints) && u.keyPoints.length ? `
+                      <div class="school-keypoints-box">
+                        <div class="school-keypoints-title">📝 單元重點小抄：</div>
+                        <ul>
+                          ${u.keyPoints.map(kp => `<li>${this.esc(kp)}</li>`).join('')}
+                        </ul>
+                      </div>
+                    ` : ''}
+                    <div class="school-unit-actions">
+                      ${Array.isArray(u.keyPoints) && u.keyPoints.length ? `
+                        <button type="button" class="btn-secondary school-mini-btn"
+                                onclick="window.SchoolAdventure.toggleKeyPoints('${u.id}')">
+                          ${isOpen ? '🙈 收起重點' : '📝 看重點'}
+                        </button>
+                      ` : ''}
+                      <button type="button" class="btn-primary school-mini-btn"
+                              onclick="window.SchoolAdventure.startUnitQuiz('${meta.id}', '${u.id}')">
+                        ${meta.id === 'math' ? '♾️ 無限刷題' : (earned > 0 ? '🔁 再挑戰' : '▶️ 開始闖關')}
+                      </button>
+                    </div>
                   </div>
-                ` : ''}
-                <div class="school-unit-actions">
-                  ${Array.isArray(u.keyPoints) && u.keyPoints.length ? `
-                    <button type="button" class="btn-secondary school-mini-btn"
-                            onclick="window.SchoolAdventure.toggleKeyPoints('${u.id}')">
-                      ${isOpen ? '🙈 收起重點' : '📝 看重點'}
-                    </button>
-                  ` : ''}
-                  <button type="button" class="btn-primary school-mini-btn"
-                          onclick="window.SchoolAdventure.startUnitQuiz('${meta.id}', '${u.id}')">
-                    ${meta.id === 'math' ? '♾️ 無限刷題' : (earned > 0 ? '🔁 再挑戰' : '▶️ 開始闖關')}
-                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="school-boss-banner ${bossRecord ? 'cleared' : ''}">
+              <div class="school-boss-info">
+                <div class="school-boss-icon">${meta.bossIcon}</div>
+                <div>
+                  <div class="school-boss-title">
+                    👑 ${st.grade}年級 Boss：${meta.bossName}
+                    ${bossRecord ? `<span class="school-boss-cleared-tag">✅ 已擊敗 (⭐${bossRecord.stars})</span>` : ''}
+                  </div>
+                  <div class="school-boss-desc">
+                    8 題全單元綜合決戰！你有 3 顆愛心 ❤️❤️❤️，擊敗魔王獲得 <strong>+100 XP & +45 🪙 金幣</strong>！
+                  </div>
                 </div>
               </div>
-            `;
-          }).join('')}
-        </div>
+              <button type="button" class="btn-primary school-boss-btn"
+                      onclick="window.SchoolAdventure.startBossBattle('${meta.id}')">
+                ⚔️ 挑戰大魔王
+              </button>
+            </div>
 
-        <div class="school-boss-banner ${bossRecord ? 'cleared' : ''}">
-          <div class="school-boss-info">
-            <div class="school-boss-icon">${meta.bossIcon}</div>
-            <div>
-              <div class="school-boss-title">
-                👑 ${st.grade}年級 Boss：${meta.bossName}
-                ${bossRecord ? `<span class="school-boss-cleared-tag">✅ 已擊敗 (⭐${bossRecord.stars})</span>` : ''}
-              </div>
-              <div class="school-boss-desc">
-                8 題全單元綜合決戰！你有 3 顆愛心 ❤️❤️❤️，擊敗魔王獲得 <strong>+100 XP & +45 🪙 金幣</strong>！
-              </div>
+            <div class="school-sheet-wrong-row">
+              <button type="button" class="btn-secondary school-sheet-wrong-btn"
+                      onclick="window.SchoolAdventure.openSubjectWrong('${meta.id}')">
+                ${subjectWrongCount > 0
+                  ? `📕 複習${meta.name}錯題 (${subjectWrongCount} 題)`
+                  : `📕 查看錯題本 (${st.wrongBank.length} 題)`}
+              </button>
             </div>
           </div>
-          <button type="button" class="btn-primary school-boss-btn"
-                  onclick="window.SchoolAdventure.startBossBattle('${meta.id}')">
-            ⚔️ 挑戰大魔王
-          </button>
+        </div>
+      </div>
+    `;
+  },
+
+  renderTasksSheetHtml(st) {
+    const dailyDoneToday = st.dailyDate === this.todayKey() && st.dailyDone;
+    const todayCorrect = this.getTodayCorrect(st);
+    const rankProg = this.getRankProgress(st.schoolXp);
+    const profile = window.AppState ? window.AppState.getProfile() : null;
+    const nextMs = (window.Achievements && typeof window.Achievements.getNextMilestone === 'function')
+      ? window.Achievements.getNextMilestone(profile)
+      : null;
+
+    return `
+      <div class="school-sheet-backdrop is-open" onclick="window.SchoolAdventure.handleBackdropClick(event)">
+        <div class="school-sheet school-tasks-sheet is-open" role="dialog" aria-modal="true" aria-label="今日學習任務">
+          <div class="school-sheet-handle" aria-hidden="true"></div>
+          <div class="school-sheet-header">
+            <div class="school-sheet-title-wrap">
+              <h2 class="school-sheet-title">📋 今日探險任務</h2>
+              <p class="school-sheet-sub">每天動動腦，累積戰力解鎖成長里程碑！</p>
+            </div>
+            <button type="button" class="school-sheet-close" aria-label="關閉" onclick="window.SchoolAdventure.closeSheet()">✕</button>
+          </div>
+
+          <div class="school-sheet-body">
+            <div class="school-task-card ${dailyDoneToday ? 'is-done' : ''}">
+              <div class="school-task-info">
+                <div class="school-task-title">🔥 每日修練場（經驗 ×2）</div>
+                <div class="school-task-desc">
+                  ${dailyDoneToday ? '✅ 今日雙倍獎勵已達成！還可以繼續練功。' : '完成今日五科綜合挑戰，領取雙倍經驗值與金幣！'}
+                </div>
+              </div>
+              <button type="button" class="btn-primary"
+                      onclick="window.SchoolAdventure.closeSheet(); window.SchoolAdventure.startDailyArena();">
+                ${dailyDoneToday ? '🔁 再練一次' : '🔥 馬上出發'}
+              </button>
+            </div>
+
+            <div class="school-task-metrics">
+              <div class="school-task-stat">
+                <span>✅ 今日答對</span>
+                <strong>${todayCorrect} 題</strong>
+              </div>
+              <div class="school-task-stat">
+                <span>🎯 累計答對</span>
+                <strong>${st.totalCorrect} 題</strong>
+              </div>
+              <div class="school-task-stat">
+                <span>🧹 消滅錯題</span>
+                <strong>${st.wrongFixed || 0} 題</strong>
+              </div>
+            </div>
+
+            <div class="school-task-rank-box">
+              <div class="school-task-rank-head">
+                <span>目前等級：<strong>Lv.${rankProg.current.lv} ${rankProg.current.title}</strong></span>
+                <span>${st.schoolXp} XP</span>
+              </div>
+              <div class="school-island-progress-track">
+                <div class="school-island-progress-fill" style="width:${rankProg.pct}%; background: linear-gradient(90deg, #6366f1, #ec4899);"></div>
+              </div>
+              <div class="school-task-rank-target">
+                ${rankProg.next
+                  ? `下一個等級目標：Lv.${rankProg.next.lv} ${rankProg.next.title}（還差 ${Math.max(0, rankProg.next.min - st.schoolXp)} XP）`
+                  : '🌟 已達成最高冒險稱號！'}
+              </div>
+            </div>
+
+            <div class="school-task-milestone-cta">
+              <div class="school-task-milestone-note">
+                ${nextMs && typeof nextMs.power === 'number'
+                  ? `🛤️ 下一個成長里程碑：⚔️ ${nextMs.power} 戰力`
+                  : '🛤️ 探索成長里程碑之路，領取更多證書與稱號！'}
+              </div>
+              <button type="button"
+                      class="btn-primary school-milestone-road-btn"
+                      onclick="window.SchoolAdventure.closeSheet(); window.Achievements && window.Achievements.openMilestoneRoad && window.Achievements.openMilestoneRoad();">
+                🛤️ 打開成長里程碑
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderLeaderboardSheetHtml() {
+    const app = window.AppState;
+    const profilesObj = (app && app.profiles) ? app.profiles : {};
+    const ids = Array.from(new Set(['kid-8', 'kid-10', ...Object.keys(profilesObj)]));
+    const rows = ids
+      .filter(id => profilesObj[id])
+      .map((id) => {
+        const prof = profilesObj[id];
+        const sch = this.sanitizeSchoolState(prof.school, id);
+        const stars = Object.values(sch.unitStars || {}).reduce((sum, v) => sum + (Number(v) || 0), 0);
+        const bosses = Object.values(sch.bossCleared || {}).filter(Boolean).length;
+        const power = this.getPower(prof);
+        const rank = this.getRank(sch.schoolXp || 0);
+        return {
+          id,
+          name: prof.name || id,
+          avatar: prof.avatar || '🦊',
+          power,
+          stars,
+          bosses,
+          rank,
+          isActive: app && app.activeProfileId === id
+        };
+      })
+      .sort((a, b) => (b.power - a.power) || (b.stars - a.stars) || (b.bosses - a.bosses));
+
+    return `
+      <div class="school-sheet-backdrop is-open" onclick="window.SchoolAdventure.handleBackdropClick(event)">
+        <div class="school-sheet school-leaderboard-sheet is-open" role="dialog" aria-modal="true" aria-label="小小探險家戰力排行榜">
+          <div class="school-sheet-handle" aria-hidden="true"></div>
+          <div class="school-sheet-header">
+            <div class="school-sheet-title-wrap">
+              <h2 class="school-sheet-title">🏆 家庭探險家排行榜</h2>
+              <p class="school-sheet-sub">本機排名依 ⚔️ 戰力、⭐ 總星星數、👑 擊敗魔王數計算</p>
+            </div>
+            <button type="button" class="school-sheet-close" aria-label="關閉" onclick="window.SchoolAdventure.closeSheet()">✕</button>
+          </div>
+
+          <div class="school-sheet-body">
+            <div class="school-lb-list">
+              ${rows.map((r, idx) => `
+                <div class="school-lb-row ${r.isActive ? 'is-me' : ''}" data-profile-id="${this.esc(r.id)}">
+                  <div class="school-lb-medal">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : `#${idx + 1}`}</div>
+                  <div class="school-lb-avatar">${r.avatar}</div>
+                  <div class="school-lb-info">
+                    <div class="school-lb-name">
+                      ${this.esc(r.name)}
+                      ${r.isActive ? '<span class="school-lb-me-tag">目前帳號</span>' : ''}
+                    </div>
+                    <div class="school-lb-rank">Lv.${r.rank.lv} ${r.rank.title}</div>
+                  </div>
+                  <div class="school-lb-metrics">
+                    <span class="school-lb-pill is-power">⚔️ ${r.power}</span>
+                    <span class="school-lb-pill">⭐ ${r.stars}</span>
+                    <span class="school-lb-pill">👑 ${r.bosses}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="school-lb-actions">
+              <button type="button" class="btn-secondary"
+                      onclick="window.SchoolAdventure.closeSheet(); window.AppState && window.AppState.switchProfile();">
+                🔄 切換探險家帳號挑戰
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderMoreSheetHtml() {
+    const app = window.AppState;
+    const p = app ? app.getProfile() : { avatar: '🦊', name: '探險家' };
+    const isDark = !!(app && app.darkMode);
+    const soundOn = !!(app && app.soundEnabled);
+    const zhuyinOn = !!(app && app.zhuyinFont);
+
+    const navItems = [
+      { view: 'map', icon: '🗺️', label: '探險地圖', desc: '課程與數位世界' },
+      { view: 'dojo', icon: '🎹', label: '中英打字道館', desc: '十指盲打與流星雨' },
+      { view: 'vocab', icon: '🔤', label: '電腦英文單字卡', desc: 'AI 與科技英文發音' },
+      { view: 'badges', icon: '🏆', label: '徽章櫃', desc: '收集學習榮譽徽章' },
+      { view: 'certificate', icon: '🎓', label: '榮譽證書', desc: '證書收藏冊與列印' },
+      { view: 'parent', icon: '👨‍👩‍👧', label: '家長儀表板', desc: '進度總覽與雲端同步' }
+    ];
+
+    return `
+      <div class="school-sheet-backdrop is-open" onclick="window.SchoolAdventure.handleBackdropClick(event)">
+        <div class="school-sheet school-more-sheet is-open" role="dialog" aria-modal="true" aria-label="更多功能與設定">
+          <div class="school-sheet-handle" aria-hidden="true"></div>
+          <div class="school-sheet-header">
+            <div class="school-sheet-title-wrap">
+              <h2 class="school-sheet-title">☰ 更多功能與導覽</h2>
+              <p class="school-sheet-sub">切換學院其他學習分頁、探險家帳號或顯示設定</p>
+            </div>
+            <button type="button" class="school-sheet-close" aria-label="關閉" onclick="window.SchoolAdventure.closeSheet()">✕</button>
+          </div>
+
+          <div class="school-sheet-body">
+            <div class="school-more-nav-grid" role="navigation" aria-label="學院所有分頁">
+              ${navItems.map(item => `
+                <button type="button"
+                        class="school-more-nav-btn"
+                        data-nav="${item.view}"
+                        onclick="window.SchoolAdventure.closeSheet(); window.AppState && window.AppState.navigate('${item.view}');">
+                  <span class="school-more-nav-icon">${item.icon}</span>
+                  <span class="school-more-nav-text">
+                    <strong>${item.label}</strong>
+                    <small>${item.desc}</small>
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="school-more-controls">
+              <button type="button"
+                      class="school-more-ctrl-btn"
+                      data-action="switch-profile"
+                      onclick="window.SchoolAdventure.closeSheet(); window.AppState && window.AppState.switchProfile();">
+                <span>🔄 切換探險家（目前：${p.avatar} ${this.esc(p.name)}）</span>
+                <span class="school-more-badge">切換</span>
+              </button>
+              <button type="button"
+                      class="school-more-ctrl-btn ${isDark ? 'is-on' : ''}"
+                      data-action="dark-mode"
+                      onclick="window.SchoolAdventure.toggleDarkModeFromSheet()">
+                <span>🌙 深色模式 Dark</span>
+                <span class="school-more-badge">${isDark ? 'ON' : 'OFF'}</span>
+              </button>
+              <button type="button"
+                      class="school-more-ctrl-btn ${soundOn ? 'is-on' : ''}"
+                      data-action="sound"
+                      onclick="window.SchoolAdventure.toggleSoundFromSheet()">
+                <span>🔈 音效 Sound</span>
+                <span class="school-more-badge">${soundOn ? 'ON' : 'OFF'}</span>
+              </button>
+              <button type="button"
+                      class="school-more-ctrl-btn ${zhuyinOn ? 'is-on' : ''}"
+                      data-action="zhuyin"
+                      onclick="window.SchoolAdventure.toggleZhuyinFromSheet()">
+                <span>📖 注音字體 Zhuyin</span>
+                <span class="school-more-badge">${zhuyinOn ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -1041,34 +1645,53 @@ window.SchoolAdventure = {
   renderMapView() {
     const st = this.getState();
     const stats = this.getSubjectStatsForGrade(st.grade);
+    const dailyDoneToday = st.dailyDate === this.todayKey() && st.dailyDone;
 
     return `
-      <section class="school-adventure-wrap">
-        ${this.renderHudBar(st)}
-
-        <div class="school-3d-stage-card">
-          <div class="school-3d-header">
-            <div>
-              <strong>🏝️ ${st.grade}年級五科浮空島地圖</strong>
-              <span class="school-3d-hint">（左右拖曳旋轉島嶼，點擊島嶼切換科目！）</span>
-            </div>
-            <div class="school-3d-controls">
-              <button type="button" class="btn-secondary school-spin-btn"
-                      onclick="window.SchoolAdventure.rotate3D(-1)" aria-label="上一座島">◀ 上一座</button>
-              <button type="button" class="btn-secondary school-spin-btn"
-                      onclick="window.SchoolAdventure.rotate3D(1)" aria-label="下一座島">下一座 ▶</button>
-            </div>
-          </div>
-          <div id="school-3d-canvas" class="school-3d-canvas" aria-label="3D 國小五科浮空島地圖">
-            <div class="skeleton skeleton-island"></div>
-          </div>
-          <div id="school-subject-chips" class="school-subject-chips">
-            ${this.renderSubjectChipsHtml(stats)}
-          </div>
+      <section class="school-adventure-wrap school-immersive-wrap">
+        <div id="school-3d-canvas" class="school-3d-canvas" aria-label="3D 國小五科浮空島地圖">
+          <div class="skeleton skeleton-island"></div>
         </div>
 
-        <div id="school-subject-panel">
-          ${this.renderSelectedSubjectPanelHtml(st, stats)}
+        ${this.renderHudBar(st)}
+
+        <div class="school-float-badges" aria-label="特別修練入口">
+          <button type="button"
+                  class="school-float-badge is-daily ${dailyDoneToday ? 'done' : ''}"
+                  onclick="window.SchoolAdventure.startDailyArena()"
+                  aria-label="每日修練場">
+            <span class="school-float-icon">🔥</span>
+            <span class="school-float-text">
+              <strong>每日修練場</strong>
+              <small>${dailyDoneToday ? '✅ 今日完成' : '經驗×2'}</small>
+            </span>
+          </button>
+
+          <button type="button"
+                  class="school-float-badge is-train"
+                  onclick="window.SchoolAdventure.setSubView('train')"
+                  aria-label="專項修練">
+            <span class="school-float-icon">🎯</span>
+            <span class="school-float-text">
+              <strong>專項修練</strong>
+              <small>自選單元加強</small>
+            </span>
+            ${!st.seenTrain ? '<span class="school-float-new" aria-label="新功能">新</span>' : ''}
+          </button>
+        </div>
+
+        <div class="school-bottom-stack">
+          <div id="school-bottom-island-card">
+            ${this.renderBottomIslandCardHtml(st, stats)}
+          </div>
+          <div id="school-carousel-dots" class="school-carousel-dots" role="tablist" aria-label="切換科目島嶼">
+            ${this.renderCarouselDotsHtml()}
+          </div>
+          ${this.renderDockHtml(st)}
+        </div>
+
+        <div id="school-sheet-host">
+          ${this.renderActiveSheetHtml(st, stats)}
         </div>
       </section>
     `;
@@ -1097,8 +1720,8 @@ window.SchoolAdventure = {
               <div class="school-result-stat"><span>獲得金幣</span><strong>+${r.coinsEarned} 🪙</strong></div>
             </div>
             <div class="school-result-actions">
-              <button type="button" class="btn-secondary" onclick="window.SchoolAdventure.setSubView('map')">
-                🏝️ 回到浮空島
+              <button type="button" class="btn-secondary school-back-btn" onclick="window.SchoolAdventure.setSubView('map')">
+                ← 回地圖
               </button>
               ${this.getState().wrongBank.length > 0 ? `
                 <button type="button" class="btn-secondary" onclick="window.SchoolAdventure.setSubView('wrong')">
@@ -1123,8 +1746,8 @@ window.SchoolAdventure = {
       <section class="school-adventure-wrap">
         <div class="school-quiz-card" style="--sub-color: ${subMeta.color};">
           <div class="school-quiz-top">
-            <button type="button" class="btn-secondary school-mini-btn" onclick="window.SchoolAdventure.setSubView('map')">
-              ← 返回浮空島
+            <button type="button" class="btn-secondary school-mini-btn school-back-btn" onclick="window.SchoolAdventure.setSubView('map')">
+              ← 回地圖
             </button>
             <div class="school-quiz-title-wrap">
               <div class="school-quiz-title">${this.esc(s.title)}</div>
@@ -1232,8 +1855,8 @@ window.SchoolAdventure = {
         <div class="school-subview-card">
           <div class="school-subview-head">
             <div>
-              <button type="button" class="btn-secondary school-mini-btn" onclick="window.SchoolAdventure.setSubView('map')">
-                ← 返回浮空島
+              <button type="button" class="btn-secondary school-mini-btn school-back-btn" onclick="window.SchoolAdventure.setSubView('map')">
+                ← 回地圖
               </button>
               <h2 class="school-subview-title">📕 錯題本 (${st.wrongBank.length} 題)</h2>
               <p class="school-subview-desc">答錯的題目會自動收集在這裡，挑戰「錯題特訓」答對一次就能消滅它！</p>
@@ -1300,8 +1923,8 @@ window.SchoolAdventure = {
         <div class="school-subview-card">
           <div class="school-subview-head">
             <div>
-              <button type="button" class="btn-secondary school-mini-btn" onclick="window.SchoolAdventure.setSubView('map')">
-                ← 返回浮空島
+              <button type="button" class="btn-secondary school-mini-btn school-back-btn" onclick="window.SchoolAdventure.setSubView('map')">
+                ← 回地圖
               </button>
               <h2 class="school-subview-title">🥚 學伴寵物扭蛋機</h2>
               <p class="school-subview-desc">闖關存金幣，收集 12 隻可愛的學習小精靈陪你一起冒險！（重複會退還 15 🪙）</p>
@@ -1362,8 +1985,8 @@ window.SchoolAdventure = {
         <div class="school-subview-card">
           <div class="school-subview-head">
             <div>
-              <button type="button" class="btn-secondary school-mini-btn" onclick="window.SchoolAdventure.setSubView('map')">
-                ← 返回浮空島
+              <button type="button" class="btn-secondary school-mini-btn school-back-btn" onclick="window.SchoolAdventure.setSubView('map')">
+                ← 回地圖
               </button>
               <h2 class="school-subview-title">🎯 專項修練室（${st.grade}年級全單元）</h2>
               <p class="school-subview-desc">考試前想特別加強某一個單元？直接在這裡點選開練！</p>

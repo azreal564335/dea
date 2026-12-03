@@ -1083,8 +1083,10 @@ async function runTestsForHtml(htmlContent, suiteTitle) {
   window.SchoolAdventure.setGrade(6);
   assert(window.SchoolAdventure.getState().grade === 6, 'setGrade(6) switches active grade to Grade 6');
   window.SchoolAdventure.selectSubject('english');
+  window.SchoolAdventure.openUnitSheet();
   assert(window.SchoolAdventure.selectedSubject === 'english' && window.document.querySelectorAll('.school-unit-card').length === 4,
-    'selectSubject("english") renders 4 English units for Grade 6');
+    'selectSubject("english") + openUnitSheet() renders 4 English units for Grade 6');
+  window.SchoolAdventure.closeSheet();
 
   // 21d. Unit quiz, mistake recording to Wrong-Answer Notebook, and completion rewards
   window.SchoolAdventure.setGrade(3);
@@ -1162,6 +1164,519 @@ async function runTestsForHtml(htmlContent, suiteTitle) {
     'Switching to kid-10 defaults School Adventure to Grade 5 (五年級)');
   window.AppState.navigate('map');
   assert(window.AppState.currentView === 'map', 'Navigating away from school back to map succeeds cleanly');
+
+  // 22. Immersive School Map UI
+  console.log('\n--- 22. Immersive School Map UI ---');
+  {
+    const prevProfileId = window.AppState.activeProfileId;
+    window.AppState.activeProfileId = 'kid-8';
+    window.SchoolAdventure.getState().seenTrain = false;
+    window.SchoolAdventure.subView = 'map';
+    window.AppState.navigate('school');
+
+    assert(window.document.body.classList.contains('school-immersive'),
+      'body.school-immersive is active when currentView === "school" and subView === "map"');
+    assert(!!window.document.querySelector('#school-3d-canvas .school-3d-fallback'),
+      'Graceful .school-3d-fallback still renders inside #school-3d-canvas in jsdom');
+
+    // HUD checks: power, coins, rank progress bar, 4 grade pills, hint
+    const hudPower = window.document.querySelector('.school-hud-power');
+    const hudCoins = window.document.querySelector('.school-hud-coins');
+    const gradePills = window.document.querySelectorAll('.school-grade-pill');
+    assert(!!hudPower && hudPower.textContent.includes(String(window.SchoolAdventure.getPower())),
+      'HUD renders .school-hud-power pill with SchoolAdventure.getPower()');
+    assert(!!hudCoins && hudCoins.textContent.includes(String(window.SchoolAdventure.getState().coins)),
+      'HUD renders .school-hud-coins pill with current coins');
+    assert(gradePills.length === 4 && gradePills[0].classList.contains('active') &&
+      Array.from(gradePills).map(p => p.textContent.trim()).join(',') === '三年級,四年級,五年級,六年級',
+      'HUD renders 4 grade pills (三年級～六年級) with active Grade 3');
+    assert(!!window.document.querySelector('.school-hud-progress-fill'),
+      'HUD renders thin milestone/rank progress bar under avatar pill');
+
+    // Float badges checks + seenTrain behavior
+    const floatBadges = window.document.querySelectorAll('.school-float-badge');
+    assert(floatBadges.length === 2 &&
+      floatBadges[0].textContent.includes('每日修練場') &&
+      floatBadges[1].textContent.includes('專項修練'),
+      '2 floating badges (每日修練場 & 專項修練) render near top-right');
+    assert(!!window.document.querySelector('.school-float-badge.is-train .school-float-new'),
+      'Train floating badge shows 新 dot before first open');
+
+    // Switch to train view -> immersive class removed, back button present, seenTrain persisted
+    floatBadges[1].click();
+    assert(!window.document.body.classList.contains('school-immersive') && window.SchoolAdventure.subView === 'train',
+      'Opening train sub-view removes body.school-immersive');
+    assert(!!window.document.querySelector('.school-back-btn') &&
+      window.document.querySelector('.school-back-btn').textContent.includes('← 回地圖'),
+      'Train sub-view renders "← 回地圖" button');
+    assert(window.SchoolAdventure.getState().seenTrain === true,
+      'Opening train sub-view sets school.seenTrain = true');
+    window.document.querySelector('.school-back-btn').click();
+    assert(window.document.body.classList.contains('school-immersive') &&
+      !window.document.querySelector('.school-float-badge.is-train .school-float-new'),
+      'Returning to map restores body.school-immersive and hides train 新 dot');
+
+    // Bottom island card + carousel dots + themed island names
+    window.SchoolAdventure.setGrade(4);
+    window.SchoolAdventure.selectSubject('chinese');
+    const islandCard = window.document.querySelector('.school-island-card');
+    const schoolDots = window.document.querySelectorAll('.school-carousel-dot');
+    assert(!!islandCard && islandCard.textContent.includes('文字森林') &&
+      islandCard.textContent.includes('4 年級國語') && islandCard.textContent.includes('第 1 層'),
+      'Bottom island card displays themed island name and grade+subject+layer text');
+    assert(schoolDots.length === 5 && schoolDots[0].classList.contains('active'),
+      'Carousel renders 5 .school-carousel-dot indicators with active subject highlighted');
+
+    // Clicking 進入 opens .school-sheet with unit cards, boss button & wrong review button
+    window.document.querySelector('.school-enter-btn').click();
+    const unitSheet = window.document.querySelector('.school-sheet');
+    assert(!!unitSheet && unitSheet.querySelectorAll('.school-unit-card').length === 4 &&
+      !!unitSheet.querySelector('.school-boss-btn') && !!unitSheet.querySelector('.school-sheet-wrong-btn'),
+      'Clicking 進入 opens .school-sheet containing unit cards, Boss button, and wrong-review button');
+
+    // Esc closes sheet
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert(!window.document.querySelector('.school-sheet'), 'Pressing Escape closes open .school-sheet');
+
+    // ArrowRight rotates via SchoolMap3D.rotateStep
+    const subjectBeforeArrow = window.SchoolAdventure.selectedSubject;
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    assert(window.SchoolAdventure.selectedSubject !== subjectBeforeArrow,
+      'ArrowRight keyboard event rotates to next subject island');
+
+    // Bottom dock (6 items) + Tasks sheet + Leaderboard sheet + More sheet
+    const dockItems = window.document.querySelectorAll('.school-dock .school-dock-item');
+    assert(dockItems.length === 6, 'Bottom dock renders 6 .school-dock-item buttons');
+
+    // Tasks sheet
+    dockItems[0].click();
+    const tasksSheet = window.document.querySelector('.school-sheet.school-tasks-sheet');
+    assert(!!tasksSheet && !!tasksSheet.querySelector('.school-milestone-road-btn') &&
+      tasksSheet.textContent.includes('今日答對'),
+      'Tasks dock item opens tasks sheet with today correct count and milestone road button');
+    window.SchoolAdventure.closeSheet();
+
+    // Leaderboard sheet
+    dockItems[4].click();
+    const lbSheet = window.document.querySelector('.school-sheet.school-leaderboard-sheet');
+    assert(!!lbSheet && lbSheet.querySelectorAll('.school-lb-row').length >= 2 &&
+      lbSheet.textContent.includes(window.AppState.profiles['kid-8'].name) &&
+      lbSheet.textContent.includes(window.AppState.profiles['kid-10'].name),
+      'Leaderboard sheet lists both kid-8 and kid-10 profiles');
+    window.SchoolAdventure.closeSheet();
+
+    // More sheet lists all nav destinations + switch profile + dark mode
+    dockItems[5].click();
+    const moreSheet = window.document.querySelector('.school-sheet.school-more-sheet');
+    assert(!!moreSheet &&
+      ['map', 'dojo', 'vocab', 'badges', 'certificate', 'parent'].every(v => !!moreSheet.querySelector(`[data-nav="${v}"]`)) &&
+      !!moreSheet.querySelector('[data-action="switch-profile"]') &&
+      !!moreSheet.querySelector('[data-action="dark-mode"]'),
+      'More sheet lists all app nav destinations, profile switch, and dark-mode toggle');
+    window.SchoolAdventure.closeSheet();
+
+    // Verify unitProgress helper structure for 3D scene
+    const unitProg = window.SchoolAdventure.getUnitProgressForGrade(4);
+    assert(!!unitProg && Array.isArray(unitProg.chinese) && unitProg.chinese[0].unlocked === true &&
+      typeof unitProg.chinese[0].stars === 'number',
+    'getUnitProgressForGrade returns per-subject { index, stars, unlocked } array');
+
+    // Check wrongFixed counter and Achievement hooks (finishSession + rollGacha)
+    const wrongFixedBefore = window.SchoolAdventure.getState().wrongFixed || 0;
+    window.SchoolAdventure.recordWrongQuestion({
+      key: 'test-wrong-fixed-1',
+      subject: 'math',
+      grade: 3,
+      unitId: 'math-g3-u1',
+      unitName: '測試單元',
+      q: '1 + 1 = ?',
+      options: ['1', '2', '3', '4'],
+      correct: 1,
+      explain: '1 + 1 = 2'
+    });
+    let achHookCalled = 0;
+    const origCheckAndCelebrate = window.Achievements.checkAndCelebrate;
+    window.Achievements.checkAndCelebrate = (src) => {
+      if (src === 'school') achHookCalled += 1;
+      return origCheckAndCelebrate ? origCheckAndCelebrate.call(window.Achievements, src) : [];
+    };
+    window.SchoolAdventure.startWrongReview('all');
+    const rwq = window.SchoolAdventure.session.questions[0];
+    window.SchoolAdventure.answerQuestion(rwq.correct);
+    window.SchoolAdventure.nextQuestion();
+    assert((window.SchoolAdventure.getState().wrongFixed || 0) >= wrongFixedBefore + 1,
+      'Answering a wrong-bank question correctly in wrong review increments school.wrongFixed');
+    assert(achHookCalled >= 1,
+      'finishSession triggers window.Achievements.checkAndCelebrate("school")');
+
+    // Also test rollGacha achievement hook
+    window.SchoolAdventure.getState().coins = 60;
+    window.SchoolAdventure.setSubView('gacha');
+    const hooksBeforeGacha = achHookCalled;
+    window.SchoolAdventure.rollGacha();
+    assert(achHookCalled > hooksBeforeGacha,
+      'rollGacha triggers window.Achievements.checkAndCelebrate("school")');
+    window.Achievements.checkAndCelebrate = origCheckAndCelebrate;
+
+    // Navigating away removes body.school-immersive and restore prior profile
+    window.SchoolAdventure.subView = 'map';
+    window.AppState.activeProfileId = prevProfileId;
+    window.AppState.syncBodyClass();
+    window.AppState.navigate('map');
+    assert(!window.document.body.classList.contains('school-immersive'),
+      'Navigating away from school removes body.school-immersive');
+  }
+
+  // 23. Certificates & Milestones
+  console.log('\n--- 23. Certificates & Milestones ---');
+  {
+  assert(typeof window.Achievements === 'object' &&
+    typeof window.Achievements.recordActivity === 'function' &&
+    typeof window.Achievements.check === 'function' &&
+    typeof window.Achievements.checkAndCelebrate === 'function' &&
+    typeof window.Achievements.getMilestones === 'function' &&
+    typeof window.Achievements.getNextMilestone === 'function' &&
+    typeof window.Achievements.openMilestoneRoad === 'function' &&
+    typeof window.Achievements.getActiveTitle === 'function',
+  'window.Achievements exposes full required API contract');
+
+  const allCertDefs = window.Achievements.getCertDefinitions();
+  assert(allCertDefs.length === 32, `Defined all 32 certificates across 6 series (got ${allCertDefs.length})`);
+  assert(window.Achievements.getMilestones().length === 20, 'Defined 20 milestones on the milestone road');
+
+  // 23a. Island cert requires ALL units >= 2 stars AND boss cleared; idempotent & stable earnedAt/serial
+  const certTestProf = {
+    id: 'cert-tester',
+    name: '小考官',
+    avatar: '🐯',
+    xp: 0,
+    completedLessons: {},
+    completedDrills: {},
+    drillHistory: [],
+    school: { grade: 3, unitStars: {}, bossCleared: {}, coins: 20, pets: ['owl'], wrongFixed: 0 },
+    certificates: {},
+    milestonesClaimed: {},
+    activityDays: [],
+    titles: []
+  };
+  assert(window.Achievements.check(certTestProf).length === 0, 'Fresh profile earns 0 certificates initially');
+
+  const g3MathUnits = window.SchoolAdventure.getUnits('math', 3);
+  g3MathUnits.forEach((u, idx) => {
+    certTestProf.school.unitStars[u.id] = idx === 0 ? 1 : 3; // One unit only has 1 star (< 2)
+  });
+  certTestProf.school.bossCleared['math-g3'] = true;
+  assert(window.Achievements.check(certTestProf).length === 0,
+    'Island cert NOT awarded if any unit has < 2 stars');
+
+  certTestProf.school.unitStars[g3MathUnits[0].id] = 2;
+  delete certTestProf.school.bossCleared['math-g3'];
+  assert(window.Achievements.check(certTestProf).length === 0,
+    'Island cert NOT awarded if boss is not yet cleared');
+
+  certTestProf.school.bossCleared['math-g3'] = true;
+  const mathCertEarned = window.Achievements.check(certTestProf);
+  assert(mathCertEarned.length === 1 && mathCertEarned[0].id === 'island-math-g3',
+    'check() awards island-math-g3 once all units >= 2 stars AND boss cleared');
+  assert(mathCertEarned[0].title === '三年級・數字火山 征服證書',
+    `Island cert uses themed title ('${mathCertEarned[0].title}')`);
+  const savedMathRec = certTestProf.certificates['island-math-g3'];
+  assert(!!savedMathRec && typeof savedMathRec.earnedAt === 'string' && /^DEA-\d{4}-\d{4}$/.test(savedMathRec.serial),
+    `Certificate stores locked earnedAt and DEA-YYYY-NNNN serial (${savedMathRec && savedMathRec.serial})`);
+
+  // No double award + stable earnedAt & serial
+  const doubleCheck = window.Achievements.check(certTestProf);
+  assert(doubleCheck.length === 0, 'Second check() returns [] (never double-awards)');
+  assert(certTestProf.certificates['island-math-g3'].earnedAt === savedMathRec.earnedAt &&
+    certTestProf.certificates['island-math-g3'].serial === savedMathRec.serial,
+  'earnedAt and serial remain completely stable on subsequent checks');
+
+  // 23b. Grade cert awarded only after all 5 island certs of that grade
+  ['chinese', 'english', 'science'].forEach((sub) => {
+    window.SchoolAdventure.getUnits(sub, 3).forEach(u => { certTestProf.school.unitStars[u.id] = 2; });
+    certTestProf.school.bossCleared[`${sub}-g3`] = true;
+  });
+  const fourIslands = window.Achievements.check(certTestProf);
+  assert(fourIslands.length === 3 && !certTestProf.certificates['grade-g3'],
+    'Grade 3 graduation cert NOT awarded when only 4 of 5 islands are conquered');
+
+  window.SchoolAdventure.getUnits('social', 3).forEach(u => { certTestProf.school.unitStars[u.id] = 3; });
+  certTestProf.school.bossCleared['social-g3'] = true;
+  const fifthAndGrade = window.Achievements.check(certTestProf);
+  assert(fifthAndGrade.some(c => c.id === 'island-social-g3') && fifthAndGrade.some(c => c.id === 'grade-g3'),
+    'Conquering 5th island awards island-social-g3 AND grade-g3 graduation cert in same check');
+  assert(window.Achievements.check(certTestProf).length === 0, 'Subsequent check after grade cert returns []');
+
+  // 23c. Typing tiers (15 / 30 / 50 CPM)
+  certTestProf.completedDrills['hr-1'] = { cpm: 14 };
+  assert(window.Achievements.check(certTestProf).length === 0, '14 CPM does not unlock typing-bronze');
+  certTestProf.completedDrills['hr-1'] = { cpm: 15 };
+  const tBronze = window.Achievements.check(certTestProf);
+  assert(tBronze.length === 1 && tBronze[0].id === 'typing-bronze', '15 CPM unlocks typing-bronze');
+  certTestProf.drillHistory.push({ drillId: 'hr-2', cpm: 30, accuracy: 96, at: '2026-12-01T10:00:00.000Z' });
+  const tSilver = window.Achievements.check(certTestProf);
+  assert(tSilver.length === 1 && tSilver[0].id === 'typing-silver', '30 CPM in drillHistory unlocks typing-silver');
+  certTestProf.drillHistory.push({ drillId: 'hr-3', cpm: 52, accuracy: 98, at: '2026-12-02T10:00:00.000Z' });
+  const tGold = window.Achievements.check(certTestProf);
+  assert(tGold.length === 1 && tGold[0].id === 'typing-gold', '52 CPM unlocks typing-gold');
+
+  // 23d. Grit certs via activityDays + backfill + 400-day cap
+  const backfillProf = {
+    id: 'backfill-kid',
+    name: 'Backfill',
+    avatar: '🦊',
+    completedLessons: { 'w1-l1': { stars: 3, completedAt: '2026-11-01T08:00:00.000Z' } },
+    completedDrills: {},
+    drillHistory: [{ drillId: 'hr-1', cpm: 18, at: '2026-11-02T09:00:00.000Z' }],
+    school: { wrongFixed: 0 },
+    certificates: {},
+    milestonesClaimed: {},
+    activityDays: [],
+    titles: []
+  };
+  const bfEarned = window.Achievements.check(backfillProf);
+  assert(bfEarned.some(c => c.id === 'digital-explorer') &&
+    backfillProf.activityDays.includes('2026-11-01') &&
+    backfillProf.activityDays.includes('2026-11-02'),
+  'First check() backfills activityDays from completedLessons & drillHistory dates');
+  const daysCountBefore = backfillProf.activityDays.length;
+  window.Achievements.recordActivity(backfillProf);
+  const daysAfterFirstRecord = backfillProf.activityDays.length;
+  window.Achievements.recordActivity(backfillProf);
+  assert(daysAfterFirstRecord >= daysCountBefore && backfillProf.activityDays.length === daysAfterFirstRecord,
+    'recordActivity() adds today once without duplicating on repeat calls');
+
+  const gritProf = {
+    id: 'grit-kid',
+    name: 'Grit',
+    avatar: '🦁',
+    completedLessons: {},
+    completedDrills: {},
+    drillHistory: [],
+    school: {},
+    certificates: {},
+    milestonesClaimed: {},
+    activityDays: ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05', '2026-01-06'],
+    titles: []
+  };
+  assert(window.Achievements.check(gritProf).length === 0, '6 activityDays does not unlock grit-7');
+  gritProf.activityDays.push('2026-01-07');
+  assert(window.Achievements.check(gritProf).some(c => c.id === 'grit-7'), '7 activityDays unlocks grit-7');
+  for (let d = 8; d <= 30; d++) {
+    gritProf.activityDays.push(`2026-01-${String(d).padStart(2, '0')}`);
+  }
+  assert(window.Achievements.check(gritProf).some(c => c.id === 'grit-30'), '30 activityDays unlocks grit-30');
+  for (let i = 0; i < 420; i++) {
+    const dt = new Date(2025, 0, 1 + i);
+    const ymd = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    gritProf.activityDays.push(ymd);
+  }
+  window.Achievements.recordActivity(gritProf);
+  assert(gritProf.activityDays.length === 400, `activityDays capped cleanly at 400 (got ${gritProf.activityDays.length})`);
+  assert(window.Achievements.check(gritProf).some(c => c.id === 'grit-100'), '100+ activityDays unlocks grit-100');
+
+  // 23e. Wrong-buster certificate (>= 50 wrongFixed)
+  certTestProf.school.wrongFixed = 49;
+  assert(window.Achievements.check(certTestProf).length === 0, 'wrongFixed = 49 does not unlock wrong-buster');
+  certTestProf.school.wrongFixed = 50;
+  const wbEarned = window.Achievements.check(certTestProf);
+  assert(wbEarned.length === 1 && wbEarned[0].id === 'wrong-buster', 'wrongFixed = 50 unlocks wrong-buster');
+
+  // 23f. Gallery view, counts, locked progress, certificate modal + print class, and parent dashboard
+  window.Achievements.clearAllCelebrations();
+  window.AppState.activeProfileId = 'kid-10';
+  window.AppState.syncBodyClass();
+  window.AppState.navigate('certificate');
+  const countPill = window.document.querySelector('.ach-count-pill');
+  const lockedThumbs = window.document.querySelectorAll('.ach-cert-thumb.locked');
+  const earnedThumbs = window.document.querySelectorAll('.ach-cert-thumb.earned');
+  assert(!!countPill && countPill.textContent.includes('/ 32'), 'Gallery header shows earned / 32 count pill');
+  assert(earnedThumbs.length >= 4 && lockedThumbs.length > 0,
+    `Gallery renders earned thumbnails (${earnedThumbs.length}) and locked thumbnails (${lockedThumbs.length})`);
+  assert(lockedThumbs[0].textContent.includes('還差') || lockedThumbs[0].textContent.includes('再'),
+    'Locked certificate thumbnail shows progress hint');
+  assert(!!window.document.querySelector('.ach-road-trigger-btn') &&
+    window.document.getElementById('app-main').textContent.includes('匯出學習進度代碼'),
+  'Gallery keeps 成長里程碑 button and export/import progress buttons');
+
+  // Open certificate modal & print class
+  earnedThumbs[0].click();
+  const certModal = window.document.getElementById('ach-cert-modal');
+  assert(!!certModal && certModal.classList.contains('is-open') &&
+    window.document.body.classList.contains('ach-cert-modal-open'),
+  'Clicking earned certificate thumbnail opens #ach-cert-modal and sets body.ach-cert-modal-open');
+  assert(certModal.textContent.includes('家長簽名') && certModal.textContent.includes('小探險家簽名'),
+    'Full certificate modal displays 家長簽名 and 小探險家簽名 lines');
+  const origPrintFn = window.print;
+  let printCallCount = 0;
+  window.print = () => { printCallCount += 1; };
+  window.document.querySelector('#ach-cert-modal .ach-modal-print-btn').click();
+  window.print = origPrintFn;
+  assert(printCallCount === 1 && window.document.body.classList.contains('ach-printing-single'),
+    'Clicking print in modal invokes window.print() with single-certificate print class');
+  window.document.querySelector('#ach-cert-modal .ach-modal-close-btn').click();
+  assert(!window.document.getElementById('ach-cert-modal') &&
+    !window.document.body.classList.contains('ach-cert-modal-open'),
+  'Closing certificate modal cleans up modal and body class');
+
+  // Parent dashboard lists earned certificates with dates per kid
+  window.AppState.navigate('parent');
+  const parentCertSections = window.document.querySelectorAll('.parent-card-certs');
+  assert(parentCertSections.length === 2 && parentCertSections[0].querySelectorAll('.parent-cert-item').length >= 1,
+    'Parent Dashboard lists earned certificates with dates for each kid');
+
+  // 23g. Milestone road, claimMilestone (coins/pet/title), no double-claim, getNextMilestone
+  const msProf = {
+    id: 'ms-kid',
+    name: '里程碑寶寶',
+    avatar: '🐶',
+    xp: 0,
+    completedLessons: {},
+    completedDrills: {},
+    drillHistory: [],
+    school: { grade: 3, unitStars: {}, bossCleared: {}, coins: 20, pets: ['owl'], wrongFixed: 0, schoolXp: 0 },
+    certificates: {},
+    milestonesClaimed: {},
+    activityDays: [],
+    titles: []
+  };
+  assert(window.Achievements.getNextMilestone(msProf)?.power === 50,
+    'At power 0, getNextMilestone returns 50-power milestone');
+  assert(window.Achievements.getActiveTitle(msProf) === '', 'getActiveTitle returns empty string before unlocking titles');
+  assert(window.Achievements.claimMilestone('ms-50', msProf) === null,
+    'Cannot claim milestone when current power is below threshold');
+
+  msProf.school.schoolXp = 200; // power = 200
+  assert(window.Achievements.getNextMilestone(msProf)?.power === 250,
+    'At power 200, getNextMilestone returns 250-power milestone');
+  const claimCoinsRes = window.Achievements.claimMilestone('ms-50', msProf);
+  assert(claimCoinsRes && claimCoinsRes.ok === true && msProf.school.coins === 50,
+    'Claiming coins milestone adds +30 coins (20 -> 50)');
+  assert(window.Achievements.claimMilestone('ms-50', msProf) === null && msProf.school.coins === 50,
+    'Claiming the same milestone twice is blocked and does not add coins again');
+
+  const claimTitleRes = window.Achievements.claimMilestone('ms-100', msProf);
+  assert(claimTitleRes && claimTitleRes.ok === true && window.Achievements.getActiveTitle(msProf) === '🌱 啟航小勇士',
+    'Claiming title milestone pushes title and updates getActiveTitle()');
+
+  const claimPetRes = window.Achievements.claimMilestone('ms-180', msProf);
+  assert(claimPetRes && claimPetRes.ok === true && msProf.school.pets.length === 2,
+    'Claiming pet milestone adds a guaranteed unowned pet to school.pets');
+
+  msProf.school.schoolXp = 9000;
+  assert(window.Achievements.getNextMilestone(msProf) === null,
+    'Exceeding max milestone power makes getNextMilestone() return null');
+
+  // Open milestone road overlay sheet & claim live node
+  const prevProfile = window.AppState.activeProfileId;
+  window.AppState.getProfile().school = window.AppState.getProfile().school || { coins: 20, pets: ['owl'], unitStars: {}, bossCleared: {} };
+  window.AppState.getProfile().school.schoolXp = Math.max(window.AppState.getProfile().school.schoolXp || 0, 120);
+  window.Achievements.openMilestoneRoad();
+  const roadOverlay = window.document.getElementById('ach-milestone-overlay');
+  assert(!!roadOverlay && window.document.querySelectorAll('#ach-milestone-overlay .ach-milestone-node').length === 20,
+    'openMilestoneRoad() opens overlay with all 20 milestone nodes');
+  const claimBtn = window.document.querySelector('#ach-milestone-overlay .ach-claim-btn');
+  assert(!!claimBtn, 'Claimable milestone node renders glowing 領取 button');
+  if (claimBtn) claimBtn.click();
+  assert(window.document.querySelectorAll('#ach-milestone-overlay .ach-milestone-node.is-claimed').length >= 1,
+    'Clicking 領取 marks milestone node as claimed ✅');
+  window.Achievements.closeMilestoneRoad();
+  assert(!window.document.getElementById('ach-milestone-overlay'), 'Closing milestone road removes overlay');
+  window.AppState.activeProfileId = prevProfile;
+
+  // 23h. Celebration overlay (appears, closes, queues multiple, batches first run, respects reduced-motion)
+  window.Achievements.clearAllCelebrations();
+  const celProf = window.AppState.getProfile();
+  // Ensure no leftover unnotified milestones before testing single-cert celebration
+  window.Achievements.getClaimableMilestones(celProf).forEach(m => window.Achievements.claimMilestone(m.id, celProf));
+  delete celProf.certificates['wrong-buster'];
+  celProf.school.wrongFixed = 50;
+  window.Achievements.checkAndCelebrate('school');
+  const celOverlay = window.document.getElementById('ach-celebration-overlay');
+  assert(!!celOverlay && !!celOverlay.querySelector('.ach-celebrate-card.ach-fly-in') &&
+    !!celOverlay.querySelector('.ach-celebrate-print-btn') && !!celOverlay.querySelector('.ach-celebrate-collect-btn') &&
+    celOverlay.querySelectorAll('.ach-confetti-piece').length > 0,
+  'checkAndCelebrate displays celebration overlay with flying-in card, confetti, 列印 and 放進收藏冊 buttons');
+  celOverlay.querySelector('.ach-celebrate-collect-btn').click();
+  assert(!window.document.getElementById('ach-celebration-overlay'),
+    'Clicking 放進收藏冊 closes celebration overlay');
+
+  // Milestone celebration when crossing new power milestone
+  celProf.school.schoolXp = Math.max(celProf.school.schoolXp || 0, 1000);
+  window.Achievements.checkAndCelebrate('school');
+  const msCelOverlay = window.document.getElementById('ach-celebration-overlay');
+  assert(!!msCelOverlay && !!msCelOverlay.querySelector('.ach-celebrate-milestone'),
+    'Crossing a new power milestone triggers milestone celebration overlay');
+  msCelOverlay.querySelector('.ach-celebrate-collect-btn').click();
+  assert(!window.document.getElementById('ach-celebration-overlay'),
+    'Closing milestone celebration removes overlay');
+
+  // Reduced-motion suppresses celebration confetti pieces without throwing
+  const savedMm = window.matchMedia;
+  window.matchMedia = (q) => ({ matches: q.includes('prefers-reduced-motion'), media: q, addListener() {}, removeListener() {} });
+  delete celProf.certificates['wrong-buster'];
+  window.Achievements.checkAndCelebrate('school');
+  const rmOverlay = window.document.getElementById('ach-celebration-overlay');
+  assert(!!rmOverlay && rmOverlay.querySelectorAll('.ach-confetti-piece').length === 0,
+    'Celebration overlay respects prefers-reduced-motion (0 confetti pieces)');
+  window.matchMedia = savedMm;
+  window.Achievements.clearAllCelebrations();
+
+  // Queue multiple (2 certs)
+  window.Achievements.clearAllCelebrations();
+  delete celProf.certificates['grit-7'];
+  delete celProf.certificates['grit-30'];
+  celProf.activityDays = Array.from({ length: 30 }, (_, i) => `2025-05-${String(i + 1).padStart(2, '0')}`);
+  const queuedEarned = window.Achievements.checkAndCelebrate('lesson');
+  assert(queuedEarned.length >= 2 && !!window.document.getElementById('ach-celebration-overlay'),
+    'Multiple new certs show celebration overlay and queue remainder');
+  window.document.querySelector('#ach-celebration-overlay .ach-celebrate-collect-btn').click();
+  assert(!!window.document.getElementById('ach-celebration-overlay'),
+    'Closing first queued celebration displays the second celebration');
+  window.document.querySelector('#ach-celebration-overlay .ach-celebrate-collect-btn').click();
+  assert(!window.document.getElementById('ach-celebration-overlay'),
+    'Closing final queued celebration removes overlay completely');
+
+  // First-run batching ('init' with multiple awards)
+  window.Achievements.clearAllCelebrations();
+  celProf.certificates = {};
+  const batched = window.Achievements.checkAndCelebrate('init');
+  const batchOverlay = window.document.getElementById('ach-celebration-overlay');
+  assert(batched.length >= 3 && !!batchOverlay && batchOverlay.textContent.includes(`${batched.length} 張證書`),
+    `First-run catch-up batches ${batched.length} certificates into a single summary overlay`);
+  window.Achievements.clearAllCelebrations();
+
+  // 23i. sanitizeProfile preserves & validates new fields
+  const sanitizedAch = window.AppState.sanitizeProfile({
+    name: '小光',
+    xp: 100,
+    certificates: {
+      'typing-bronze': { earnedAt: '2026-12-01T00:00:00.000Z', serial: 'DEA-2026-0001' },
+      'invalid-entry': 'bad'
+    },
+    milestonesClaimed: {
+      'ms-50': '2026-12-01T01:00:00.000Z',
+      'bad': 999
+    },
+    activityDays: ['2026-12-01', 'not-a-date', '2026-12-01', '2026-12-02'],
+    titles: ['🌱 啟航小勇士', 42, '  🧭 浮空島探險家  ']
+  }, { id: 'kid-8', name: 'Fallback', avatar: '🦊' });
+  assert(sanitizedAch.certificates['typing-bronze']?.serial === 'DEA-2026-0001' && !sanitizedAch.certificates['invalid-entry'],
+    'sanitizeProfile preserves valid certificates and strips malformed entries');
+  assert(sanitizedAch.milestonesClaimed['ms-50'] === '2026-12-01T01:00:00.000Z' && !sanitizedAch.milestonesClaimed['bad'],
+    'sanitizeProfile preserves valid milestonesClaimed and strips invalid values');
+  assert(Array.isArray(sanitizedAch.activityDays) && sanitizedAch.activityDays.length === 2 &&
+    sanitizedAch.activityDays[0] === '2026-12-01' && sanitizedAch.activityDays[1] === '2026-12-02',
+  'sanitizeProfile deduplicates and validates activityDays');
+  assert(Array.isArray(sanitizedAch.titles) && sanitizedAch.titles.length === 2 &&
+    sanitizedAch.titles[1] === '🧭 浮空島探險家',
+  'sanitizeProfile preserves valid string titles');
+
+  const achSrc = fs.readFileSync(path.join(repoDir, 'js', 'achievements.js'), 'utf8') +
+    fs.readFileSync(path.join(repoDir, 'css', 'achievements.css'), 'utf8');
+  assert(!/(?<![a-zA-Z-])(asus|acer|dell|lenovo|hp|apple|macbook|msi|gigabyte|thinkpad|rog|surface laptop)(?![a-zA-Z-])/i.test(achSrc),
+    'Achievements module & CSS contain no laptop hardware brand names');
+  }
 }
 
 async function main() {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-02",
+  "lastUpdated": "2026-12-03",
   "project": {
     "name": "數位小探險家學院 (Digital Explorer Academy)",
     "repo": "https://github.com/azreal564335/dea",
@@ -62,7 +62,8 @@
       "schoolMap3d": "js/school-map3d.js",
       "schoolAdventure": "js/school-adventure.js",
       "uiModal": "js/ui-modal.js",
-      "threeVendor": "js/vendor/three.min.js"
+      "threeVendor": "js/vendor/three.min.js",
+      "achievements": "js/achievements.js"
     },
     "pwa": {
       "manifest": "manifest.json",
@@ -74,12 +75,17 @@
       "distBundle": "dist/digital_explorer_academy.html",
       "testSuite": "tests/run-all-tests.js",
       "ciWorkflow": ".github/workflows/ci.yml"
-    }
+    },
+    "extraStyles": [
+      "css/school-3d.css",
+      "css/school-immersive.css",
+      "css/achievements.css"
+    ]
   },
   "status": {
     "buildPassing": true,
-    "testAssertions": 962,
-    "swCacheVersion": "dea-v10",
+    "testAssertions": 1051,
+    "swCacheVersion": "dea-v11",
     "counts": {
       "worlds": 7,
       "lessons": 29,
@@ -87,20 +93,55 @@
       "typingDrills": 36,
       "badges": 13,
       "schoolSubjects": 5,
-      "schoolGrades": [3, 4, 5, 6],
+      "schoolGrades": [
+        3,
+        4,
+        5,
+        6
+      ],
       "schoolUnits": 88,
       "schoolCuratedQuestions": 384,
       "schoolMathArchetypes": 96,
-      "schoolPets": 12
+      "schoolPets": 12,
+      "certificates": 32,
+      "milestones": 20
     },
     "worlds": [
-      { "id": "world-1", "title": "筆電小達人", "lessons": 4 },
-      { "id": "world-2", "title": "網路探險家", "lessons": 5 },
-      { "id": "world-3", "title": "AI 魔法師", "lessons": 6 },
-      { "id": "world-4", "title": "數位創作與程式入門", "lessons": 3 },
-      { "id": "world-5", "title": "Roblox 3D 遊戲工坊", "lessons": 4 },
-      { "id": "world-6", "title": "熱門 Roblox 地圖拆解", "lessons": 4 },
-      { "id": "world-7", "title": "Scratch 積木遊戲創意島", "lessons": 3 }
+      {
+        "id": "world-1",
+        "title": "筆電小達人",
+        "lessons": 4
+      },
+      {
+        "id": "world-2",
+        "title": "網路探險家",
+        "lessons": 5
+      },
+      {
+        "id": "world-3",
+        "title": "AI 魔法師",
+        "lessons": 6
+      },
+      {
+        "id": "world-4",
+        "title": "數位創作與程式入門",
+        "lessons": 3
+      },
+      {
+        "id": "world-5",
+        "title": "Roblox 3D 遊戲工坊",
+        "lessons": 4
+      },
+      {
+        "id": "world-6",
+        "title": "熱門 Roblox 地圖拆解",
+        "lessons": 4
+      },
+      {
+        "id": "world-7",
+        "title": "Scratch 積木遊戲創意島",
+        "lessons": 3
+      }
     ]
   },
   "googleDrive": {
@@ -141,6 +182,10 @@
   },
   "recentChanges": [
     {
+      "date": "2026-12-03",
+      "summary": "Immersive full-viewport 3D floating-island UI (pastel sky, themed islands, stage discs, boss figures, overlay HUD, floating badges, bottom island card, slide-up unit sheet, 6-icon dock, local leaderboard) + 32-certificate collection (證書收藏冊, A4 print, locked dates/serials), 20-step milestone road (成長里程碑) & celebration overlay; sw.js dea-v11; 1051 tests passing"
+    },
+    {
       "date": "2026-12-02",
       "summary": "Launched 🏫 國小全科 (Grades 3–6 All-Subjects Adventure): procedural Three.js 5-subject floating island ring (js/school-map3d.js), 88 Taiwan 108 課綱 units across Chinese/Math/English/Science/Social (384 curated Qs + 96 infinite Math archetypes), Boss Battles, Daily 2x EXP Arena, Wrong-Answer Notebook, Targeted Training, 12-pet Gacha, and sw.js dea-v10",
       "tests": 962
@@ -159,11 +204,6 @@
       "date": "2026-11-23",
       "summary": "Coupled Typing Dojo magnetic center lock-in & elastic spring directly to native window.scrollY scrollbar with 3-column single-screen SVG virtual hands",
       "tests": 795
-    },
-    {
-      "date": "2026-11-22",
-      "summary": "Completed 13-item UI overhaul (collapsible worlds, badges cabinet, learn carousel, dark mode, confetti, read-aloud TTS), default kid-8 preset, and compact scroll header",
-      "tests": 791
     }
   ],
   "agentProtocol": {

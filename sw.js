@@ -1,8 +1,11 @@
-const CACHE_NAME = 'dea-v10';
+const CACHE_NAME = 'dea-v11';
 const ASSETS = [
   '/',
   '/index.html',
   '/css/styles.css',
+  '/css/school-3d.css',
+  '/css/school-immersive.css',
+  '/css/achievements.css',
   '/data/typing-drills.js',
   '/data/curriculum.js',
   '/data/school-math-gen.js',
@@ -14,6 +17,7 @@ const ASSETS = [
   '/js/island-scene.js',
   '/js/school-map3d.js',
   '/js/school-adventure.js',
+  '/js/achievements.js',
   '/js/app.js'
 ];
 

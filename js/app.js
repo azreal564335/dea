@@ -40,7 +40,11 @@ window.AppState = {
       completedLessons: {}, // { 'w1-l1': { stars: 3, date: ... } }
       completedDrills: {},  // { 'hr-1': { cpm: 35 } }
       drillHistory: [],
-      studioChecks: {}
+      studioChecks: {},
+      certificates: {},
+      milestonesClaimed: {},
+      activityDays: [],
+      titles: []
     },
     'kid-8': {
       id: 'kid-8',
@@ -51,7 +55,11 @@ window.AppState = {
       completedLessons: {},
       completedDrills: {},
       drillHistory: [],
-      studioChecks: {}
+      studioChecks: {},
+      certificates: {},
+      milestonesClaimed: {},
+      activityDays: [],
+      titles: []
     }
   },
 
@@ -246,8 +254,14 @@ window.AppState = {
     if (!Array.isArray(p.drillHistory)) p.drillHistory = [];
     p.drillHistory.push({ drillId, cpm, accuracy, at: new Date().toISOString() });
     if (p.drillHistory.length > 15) p.drillHistory = p.drillHistory.slice(-15);
+    if (window.Achievements && typeof window.Achievements.recordActivity === 'function') {
+      window.Achievements.recordActivity(p);
+    }
     this.save();
     this.renderHeader();
+    if (window.Achievements && typeof window.Achievements.checkAndCelebrate === 'function') {
+      window.Achievements.checkAndCelebrate('typing');
+    }
   },
 
   completeLesson(lessonId, xpReward, starsOverride) {
@@ -263,9 +277,15 @@ window.AppState = {
       stars: Math.max(prevStars, calcStars),
       completedAt: new Date().toISOString()
     };
+    if (window.Achievements && typeof window.Achievements.recordActivity === 'function') {
+      window.Achievements.recordActivity(p);
+    }
     this.save();
     this.renderHeader();
     this.triggerLessonCelebration(isFirstTime ? xpReward : 0);
+    if (window.Achievements && typeof window.Achievements.checkAndCelebrate === 'function') {
+      window.Achievements.checkAndCelebrate('lesson');
+    }
   },
 
   playSuccessSound() {
@@ -571,6 +591,9 @@ window.AppState = {
     } else {
       document.body.classList.remove('dark-mode');
     }
+    const isSchoolImmersive = this.currentView === 'school' &&
+      (!window.SchoolAdventure || window.SchoolAdventure.subView === 'map');
+    document.body.classList.toggle('school-immersive', !!isSchoolImmersive);
   },
 
   navigate(view, lessonId) {
@@ -578,12 +601,16 @@ window.AppState = {
     this.settingsMenuOpen = false;
     this.headerCompact = false;
     this.stopReadAloud();
+    if (view !== 'school' && window.SchoolAdventure) {
+      window.SchoolAdventure.activeSheet = null;
+    }
     if (lessonId) {
       this.currentLessonId = lessonId;
       this.lessonStep = 'learn';
       this.currentCardIdx = 0;
       this.quizAnswers = {};
     }
+    this.syncBodyClass();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     this.renderAll();
   },
@@ -777,6 +804,8 @@ window.AppState = {
   renderMain() {
     const mainEl = document.getElementById('app-main');
     if (!mainEl) return;
+
+    this.syncBodyClass();
 
     if (this.currentView !== 'map' && window.IslandScene) {
       window.IslandScene.destroy();
@@ -1527,9 +1556,13 @@ window.AppState = {
   },
 
   // ==========================================================================
-  // VIEW 5: GRADUATION CERTIFICATE & PROGRESS BACKUP
+  // VIEW 5: GRADUATION CERTIFICATE COLLECTION & PROGRESS BACKUP
   // ==========================================================================
   renderCertificate(mainEl) {
+    if (window.Achievements && typeof window.Achievements.renderGallery === 'function') {
+      window.Achievements.renderGallery(mainEl, this.getProfile());
+      return;
+    }
     const p = this.getProfile();
     const doneLessons = Object.keys(p.completedLessons).length;
     const doneDrills = Object.keys(p.completedDrills).length;
@@ -1620,6 +1653,9 @@ window.AppState = {
           <div class="parent-card-worlds">
             <strong>待探索世界：</strong>${incompleteWorlds.length ? incompleteWorlds.join('、') : '🎉 全數完成！'}
           </div>
+          ${(window.Achievements && typeof window.Achievements.renderParentCertSummary === 'function')
+            ? window.Achievements.renderParentCertSummary(prof)
+            : ''}
         </div>
       `;
     }).join('');
@@ -1681,6 +1717,49 @@ window.AppState = {
   },
 
   sanitizeProfile(raw, fallback) {
+    const certificates = {};
+    if (raw && raw.certificates && typeof raw.certificates === 'object' && !Array.isArray(raw.certificates)) {
+      Object.keys(raw.certificates).forEach((cid) => {
+        const rec = raw.certificates[cid];
+        if (rec && typeof rec === 'object' && !Array.isArray(rec)) {
+          certificates[cid] = {
+            earnedAt: typeof rec.earnedAt === 'string' ? rec.earnedAt.slice(0, 40) : new Date().toISOString(),
+            serial: typeof rec.serial === 'string' ? rec.serial.slice(0, 32) : ''
+          };
+        }
+      });
+    }
+    const milestonesClaimed = {};
+    if (raw && raw.milestonesClaimed && typeof raw.milestonesClaimed === 'object' && !Array.isArray(raw.milestonesClaimed)) {
+      Object.keys(raw.milestonesClaimed).forEach((mid) => {
+        const val = raw.milestonesClaimed[mid];
+        if (typeof val === 'string' && val.trim()) {
+          milestonesClaimed[mid] = val.trim().slice(0, 40);
+        } else if (val === true) {
+          milestonesClaimed[mid] = new Date().toISOString();
+        }
+      });
+    }
+    const daySet = new Set();
+    if (raw && Array.isArray(raw.activityDays)) {
+      raw.activityDays.forEach((d) => {
+        if (typeof d === 'string') {
+          const ymd = d.trim().slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(ymd)) daySet.add(ymd);
+        }
+      });
+    }
+    const activityDays = Array.from(daySet).sort().slice(-400);
+    const titleSet = new Set();
+    if (raw && Array.isArray(raw.titles)) {
+      raw.titles.forEach((t) => {
+        if (typeof t === 'string' && t.trim()) {
+          titleSet.add(t.trim().slice(0, 60));
+        }
+      });
+    }
+    const titles = Array.from(titleSet).slice(-50);
+
     const clean = {
       id: fallback.id,
       name: (raw && typeof raw.name === 'string' && raw.name.trim()) ? raw.name.trim().slice(0, 30) : fallback.name,
@@ -1689,7 +1768,11 @@ window.AppState = {
       completedLessons: (raw && raw.completedLessons && typeof raw.completedLessons === 'object' && !Array.isArray(raw.completedLessons)) ? raw.completedLessons : {},
       completedDrills: (raw && raw.completedDrills && typeof raw.completedDrills === 'object' && !Array.isArray(raw.completedDrills)) ? raw.completedDrills : {},
       drillHistory: (raw && Array.isArray(raw.drillHistory)) ? raw.drillHistory.slice(-15) : [],
-      studioChecks: (raw && raw.studioChecks && typeof raw.studioChecks === 'object' && !Array.isArray(raw.studioChecks)) ? raw.studioChecks : {}
+      studioChecks: (raw && raw.studioChecks && typeof raw.studioChecks === 'object' && !Array.isArray(raw.studioChecks)) ? raw.studioChecks : {},
+      certificates,
+      milestonesClaimed,
+      activityDays,
+      titles
     };
     if (window.SchoolAdventure && typeof window.SchoolAdventure.sanitizeSchoolState === 'function') {
       clean.school = window.SchoolAdventure.sanitizeSchoolState(raw && raw.school, fallback.id);
