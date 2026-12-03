@@ -14,18 +14,22 @@
         "defaults": {
           "zhuyinFont": true,
           "bigTapMode": true,
-          "cpmScale": 0.75
+          "cpmScale": 0.75,
+          "schoolGrade": 3
         }
       },
       {
         "profileId": "kid-10",
         "age": 10,
-        "defaultOnFirstVisit": false
+        "defaultOnFirstVisit": false,
+        "defaults": {
+          "schoolGrade": 5
+        }
       }
     ],
     "localization": {
       "primaryLanguage": "zh-TW",
-      "bilingualSupport": "Essential English tech/AI/coding vocab with Web Speech TTS and toggleable 中+EN mode",
+      "bilingualSupport": "Essential English tech/AI/coding vocab + Grade 3-6 English listening with Web Speech TTS and toggleable 中+EN mode",
       "typingMethods": [
         "English Touch-Typing",
         "Microsoft Bopomofo (微軟注音 / Zhuyin)",
@@ -45,13 +49,18 @@
     "styles": "css/styles.css",
     "data": {
       "curriculum": "data/curriculum.js",
-      "typingDrills": "data/typing-drills.js"
+      "typingDrills": "data/typing-drills.js",
+      "schoolMathGen": "data/school-math-gen.js",
+      "schoolZhEn": "data/school-zh-en.js",
+      "schoolSciSoc": "data/school-sci-soc.js"
     },
     "modules": {
       "app": "js/app.js",
       "simulators": "js/simulators.js",
       "typingDojo": "js/typing-dojo.js",
       "islandScene": "js/island-scene.js",
+      "schoolMap3d": "js/school-map3d.js",
+      "schoolAdventure": "js/school-adventure.js",
       "uiModal": "js/ui-modal.js",
       "threeVendor": "js/vendor/three.min.js"
     },
@@ -69,14 +78,20 @@
   },
   "status": {
     "buildPassing": true,
-    "testAssertions": 938,
-    "swCacheVersion": "dea-v9",
+    "testAssertions": 962,
+    "swCacheVersion": "dea-v10",
     "counts": {
       "worlds": 7,
       "lessons": 29,
       "typingStages": 8,
       "typingDrills": 36,
-      "badges": 13
+      "badges": 13,
+      "schoolSubjects": 5,
+      "schoolGrades": [3, 4, 5, 6],
+      "schoolUnits": 88,
+      "schoolCuratedQuestions": 384,
+      "schoolMathArchetypes": 96,
+      "schoolPets": 12
     },
     "worlds": [
       { "id": "world-1", "title": "筆電小達人", "lessons": 4 },
@@ -114,18 +129,22 @@
       "Phase 4: World 6 — 熱門 Roblox 地圖拆解 (4 lessons + 4 simulators + Island 6 + annotated SVG guides)",
       "Phase 5: World 7 — Scratch 積木遊戲創意島 (3 lessons + 3 simulators + Island 7 + Bopomofo font)",
       "Phase 6: 13-Item UI Overhaul + Default 8yo Preset (kid-8) + Compact Single-Row Scroll Navbar",
-      "Phase 7: Typing Dojo v2 (3-Col SVG Hands, Scrollbar-Coupled Magnetic Lock-In, 36 Drills / 8 Stages, Weak-Key & Custom Vocab, Meteor Shower)"
+      "Phase 7: Typing Dojo v2 (3-Col SVG Hands, Scrollbar-Coupled Magnetic Lock-In, 36 Drills / 8 Stages, Weak-Key & Custom Vocab, Meteor Shower)",
+      "Phase 8: Structured JSON Handoff (PROJECT_HANDOFF.json) + 🏫 國小全科 (Grades 3-6 All-Subjects 3D Floating Island Ring, 5 Subjects, 88 Units, 384 Curated Qs + Infinite Math Gen, Boss Battles, Wrong-Answer Notebook, Daily 2x EXP, Pet Gacha)"
     ],
-    "inProgress": [
-      "Planning next curriculum expansion (evaluating school-aligned Worlds: Science Labs, Visual Math Arcade, School Digital Productivity, Interactive English)"
-    ],
+    "inProgress": [],
     "nextSteps": [
-      "Decide target school subjects & grade alignment for new Worlds (ages 8 & 10)",
-      "Collect live feedback from kids on 36-level Typing Dojo (Stage 7/8, Weak-Key, Custom Vocab) on Windows 11 laptops",
+      "Collect live feedback from the 8yo (Grade 3) and 10yo (Grade 5) kids playing 🏫 國小全科 and 36-level Typing Dojo on Windows 11 laptops",
+      "Optional: Add Grades 1–2 or interactive Science/Math visual mini-simulators inside School Adventure units",
       "Optional: Upgrade Vercel Redis Cloud Sync modal (api/progress.js) with saved family code & auto-sync"
     ]
   },
   "recentChanges": [
+    {
+      "date": "2026-12-02",
+      "summary": "Launched 🏫 國小全科 (Grades 3–6 All-Subjects Adventure): procedural Three.js 5-subject floating island ring (js/school-map3d.js), 88 Taiwan 108 課綱 units across Chinese/Math/English/Science/Social (384 curated Qs + 96 infinite Math archetypes), Boss Battles, Daily 2x EXP Arena, Wrong-Answer Notebook, Targeted Training, 12-pet Gacha, and sw.js dea-v10",
+      "tests": 962
+    },
     {
       "date": "2026-12-02",
       "summary": "Migrated project handoff from 31KB PROJECT_HANDOFF.md to structured PROJECT_HANDOFF.json (with 5-line .md stub) and added automated JSON/count verification in tests/run-all-tests.js",
@@ -145,11 +164,6 @@
       "date": "2026-11-22",
       "summary": "Completed 13-item UI overhaul (collapsible worlds, badges cabinet, learn carousel, dark mode, confetti, read-aloud TTS), default kid-8 preset, and compact scroll header",
       "tests": 791
-    },
-    {
-      "date": "2026-11-21",
-      "summary": "Launched World 7 (Scratch Game Creator Island) with 3 interactive coding simulators, annotated SVG diagrams, and 3D Island 7",
-      "tests": 709
     }
   ],
   "agentProtocol": {
@@ -160,7 +174,7 @@
     "checkpointRule": "Update lastUpdated, status, roadmap, and recentChanges (keep latest 5 entries) in PROJECT_HANDOFF.json immediately after each milestone",
     "beforeFinish": [
       "Run npm run build && npm test and confirm 0 failures",
-      "Sync PROJECT_HANDOFF.json to Google Drive (gdrive mutate update <googleDrive.files.handoffJson> PROJECT_HANDOFF.json)",
+      "Sync PROJECT_HANDOFF.json to Google Drive (gdrive mutate update 1BKdX0KaE2ODNJcPcJ04L4FVcKE0c-q2_ PROJECT_HANDOFF.json)",
       "When app code changes: update digital_explorer_academy.html (1Fmy0eDXyoFilQ70nkaLi3fFWztbP5DPh) and digital-explorer-academy.zip (1eyUYme8tCAwytYePqqrwU8X0p-HTIadm) on Google Drive, bump CACHE_NAME in sw.js, and push to GitHub main"
     ]
   }

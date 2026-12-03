@@ -1013,6 +1013,155 @@ async function runTestsForHtml(htmlContent, suiteTitle) {
   const stubLines = stubContent.split(/\r?\n/);
   assert(stubLines.length <= 10 && stubContent.includes('PROJECT_HANDOFF.json'),
     `PROJECT_HANDOFF.md is a concise stub (${stubLines.length} lines) pointing to PROJECT_HANDOFF.json`);
+
+  // 21. School Adventure (Taiwan 108 Curriculum Grades 3–6 All-Subjects Mode)
+  console.log('\n--- 21. School Adventure (Grades 3–6 All-Subjects) ---');
+  assert(!!window.SCHOOL_MATH_GEN && !!window.SCHOOL_ZH_EN_DATA && !!window.SCHOOL_SCI_SOC_DATA && !!window.SchoolMap3D && !!window.SchoolAdventure,
+    'All School Adventure modules (MathGen, ZhEn, SciSoc, SchoolMap3D, SchoolAdventure) are loaded');
+
+  // 21a. Verify 88 total units & 384 curated questions across Grades 3-6
+  const totalSchoolUnits = window.SchoolAdventure.getAllUnitsCount();
+  assert(totalSchoolUnits === 88, `School Adventure exposes 88 units across 5 subjects × Grades 3–6 (got ${totalSchoolUnits})`);
+
+  let curatedTotal = 0;
+  let allCuratedValid = true;
+  let englishListenCount = 0;
+  for (const sub of ['chinese', 'english', 'science', 'social']) {
+    for (const g of [3, 4, 5, 6]) {
+      const units = window.SchoolAdventure.getUnits(sub, g);
+      if (units.length !== 4) allCuratedValid = false;
+      for (const u of units) {
+        if (!Array.isArray(u.questions) || u.questions.length !== 6) allCuratedValid = false;
+        for (const q of (u.questions || [])) {
+          curatedTotal += 1;
+          const uniq = new Set((q.options || []).map(o => String(o).trim()));
+          if (!q.q || uniq.size !== 4 || q.correct < 0 || q.correct > 3 || !q.explain) {
+            allCuratedValid = false;
+          }
+          if (sub === 'english' && q.listenText) englishListenCount += 1;
+        }
+      }
+    }
+  }
+  assert(curatedTotal === 384 && allCuratedValid,
+    `All 384 curated questions (96 each for Chinese/English/Science/Social) have 4 unique options, valid correct index, and explanations (count=${curatedTotal})`);
+  assert(englishListenCount >= 64,
+    `English questions include Web Speech listenText coverage (${englishListenCount}/96)`);
+
+  // 21b. Infinite procedural Math generator across Grades 3-6
+  let mathGenValid = true;
+  let mathGenChecked = 0;
+  for (const g of [3, 4, 5, 6]) {
+    const mUnits = window.SCHOOL_MATH_GEN.getUnits(g);
+    if (mUnits.length !== 6) mathGenValid = false;
+    for (const mu of mUnits) {
+      const batch = window.SCHOOL_MATH_GEN.generateBatch(mu.id, 5);
+      if (batch.length !== 5) mathGenValid = false;
+      for (const mq of batch) {
+        mathGenChecked += 1;
+        const uniq = new Set((mq.options || []).map(o => String(o).trim()));
+        if (!mq.q || uniq.size !== 4 || mq.correct < 0 || mq.correct > 3 || String(mq.q).includes('NaN') || mq.options.some(o => String(o).includes('NaN'))) {
+          mathGenValid = false;
+        }
+      }
+    }
+  }
+  assert(mathGenChecked === 120 && mathGenValid,
+    `Procedural Math generator creates 120 valid unique questions across all 24 Grade 3–6 units`);
+
+  // 21c. Navigation, default grade per kid profile, and 3D map fallback
+  window.AppState.activeProfileId = 'kid-8';
+  window.AppState.navigate('school');
+  assert(!!window.document.querySelector('.school-adventure-wrap') && !!window.document.getElementById('school-3d-canvas'),
+    'Navigating to "school" renders .school-adventure-wrap and #school-3d-canvas');
+  assert(window.SchoolAdventure.getState().grade === 3,
+    'kid-8 defaults to Grade 3 (三年級) in School Adventure');
+  assert(!!window.document.querySelector('#school-3d-canvas .school-3d-fallback'),
+    'SchoolMap3D renders graceful .school-3d-fallback in headless/no-WebGL environments');
+
+  // Switch grade to Grade 6 and subject to English
+  window.SchoolAdventure.setGrade(6);
+  assert(window.SchoolAdventure.getState().grade === 6, 'setGrade(6) switches active grade to Grade 6');
+  window.SchoolAdventure.selectSubject('english');
+  assert(window.SchoolAdventure.selectedSubject === 'english' && window.document.querySelectorAll('.school-unit-card').length === 4,
+    'selectSubject("english") renders 4 English units for Grade 6');
+
+  // 21d. Unit quiz, mistake recording to Wrong-Answer Notebook, and completion rewards
+  window.SchoolAdventure.setGrade(3);
+  const beforeXp = window.AppState.getProfile().xp;
+  const beforeCoins = window.SchoolAdventure.getState().coins;
+  window.SchoolAdventure.startUnitQuiz('math', 'math-g3-u1');
+  assert(window.SchoolAdventure.subView === 'quiz' && window.SchoolAdventure.session.questions.length === 5,
+    'startUnitQuiz("math", "math-g3-u1") starts a 5-question Math session');
+  // Miss Q1 intentionally to test Wrong-Answer Notebook
+  const q0 = window.SchoolAdventure.session.questions[0];
+  const wrongIdx = (q0.correct + 1) % 4;
+  window.SchoolAdventure.answerQuestion(wrongIdx);
+  assert(window.SchoolAdventure.getState().wrongBank.length >= 1,
+    'Answering a question incorrectly automatically saves it to wrongBank (錯題本)');
+  window.SchoolAdventure.nextQuestion();
+  // Answer remaining 4 correctly
+  for (let i = 1; i < 5; i++) {
+    const qi = window.SchoolAdventure.session.questions[i];
+    window.SchoolAdventure.answerQuestion(qi.correct);
+    window.SchoolAdventure.nextQuestion();
+  }
+  assert(window.SchoolAdventure.session.finished === true && window.SchoolAdventure.getState().unitStars['math-g3-u1'] >= 2,
+    'Finishing unit quiz records unitStars and marks session finished');
+  assert(window.AppState.getProfile().xp > beforeXp && window.SchoolAdventure.getState().coins > beforeCoins,
+    'Finishing unit quiz awards XP to profile and Coins to SchoolAdventure');
+
+  // 21e. Wrong-Answer Notebook review clears resolved mistake
+  const wrongCountBefore = window.SchoolAdventure.getState().wrongBank.length;
+  window.SchoolAdventure.setSubView('wrong');
+  assert(!!window.document.querySelector('.school-wrong-item'), 'Wrong-Answer Notebook renders saved mistake card');
+  window.SchoolAdventure.startWrongReview('all');
+  const wq0 = window.SchoolAdventure.session.questions[0];
+  window.SchoolAdventure.answerQuestion(wq0.correct);
+  window.SchoolAdventure.nextQuestion();
+  assert(window.SchoolAdventure.getState().wrongBank.length === wrongCountBefore - 1,
+    'Answering a mistake correctly in Wrong-Answer Review removes it from wrongBank');
+
+  // 21f. Boss Battle (8 questions, Boss HP & Player Hearts)
+  window.SchoolAdventure.startBossBattle('science');
+  assert(window.SchoolAdventure.session.mode === 'boss' && window.SchoolAdventure.session.bossMaxHp === 8 && window.SchoolAdventure.session.playerMaxHp === 3,
+    'startBossBattle("science") launches 8-HP Boss Battle with 3 Player Hearts');
+  for (let i = 0; i < 8; i++) {
+    const bq = window.SchoolAdventure.session.questions[i];
+    window.SchoolAdventure.answerQuestion(bq.correct);
+    window.SchoolAdventure.nextQuestion();
+  }
+  assert(!!window.SchoolAdventure.getState().bossCleared['science-g3'],
+    'Defeating Grade 3 Science Boss marks bossCleared["science-g3"]');
+
+  // 21g. Daily 2x EXP Arena & Pet Gacha & Targeted Training
+  window.SchoolAdventure.startDailyArena();
+  assert(window.SchoolAdventure.session.mode === 'daily' && window.SchoolAdventure.session.questions.length === 6,
+    'startDailyArena() launches 6-question 5-subject Daily 2x EXP run');
+  for (let i = 0; i < 6; i++) {
+    const dq = window.SchoolAdventure.session.questions[i];
+    window.SchoolAdventure.answerQuestion(dq.correct);
+    window.SchoolAdventure.nextQuestion();
+  }
+  assert(window.SchoolAdventure.getState().dailyDone === true,
+    'Completing Daily Arena sets dailyDone = true for today');
+
+  const coinsPreGacha = window.SchoolAdventure.getState().coins;
+  window.SchoolAdventure.setSubView('gacha');
+  window.SchoolAdventure.rollGacha();
+  assert(window.SchoolAdventure.lastGachaResult !== null && window.SchoolAdventure.getState().coins < coinsPreGacha,
+    'rollGacha() spends coins and produces a pet gacha result');
+
+  window.SchoolAdventure.setSubView('train');
+  assert(window.document.querySelectorAll('.school-train-group').length === 5,
+    'Targeted Training view renders all 5 subject groups');
+
+  // 21h. Profile switching defaults kid-10 to Grade 5 and cleans up 3D scene on nav-away
+  window.AppState.switchProfile();
+  assert(window.AppState.activeProfileId === 'kid-10' && window.SchoolAdventure.getState().grade === 5,
+    'Switching to kid-10 defaults School Adventure to Grade 5 (五年級)');
+  window.AppState.navigate('map');
+  assert(window.AppState.currentView === 'map', 'Navigating away from school back to map succeeds cleanly');
 }
 
 async function main() {

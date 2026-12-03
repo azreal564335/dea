@@ -22,11 +22,16 @@ const artifactPath = path.join(distDir, 'digital_explorer_academy.html');
 const cssContent = fs.readFileSync(path.join(srcDir, 'css', 'styles.css'), 'utf8');
 const threeJs = fs.readFileSync(path.join(srcDir, 'js', 'vendor', 'three.min.js'), 'utf8').replace(/<\/script>/gi, '<\\/script>');
 const islandSceneJs = fs.readFileSync(path.join(srcDir, 'js', 'island-scene.js'), 'utf8');
+const schoolMap3dJs = fs.readFileSync(path.join(srcDir, 'js', 'school-map3d.js'), 'utf8');
 const uiModalJs = fs.readFileSync(path.join(srcDir, 'js', 'ui-modal.js'), 'utf8');
 const typingDrillsJs = fs.readFileSync(path.join(srcDir, 'data', 'typing-drills.js'), 'utf8');
 const curriculumJs = fs.readFileSync(path.join(srcDir, 'data', 'curriculum.js'), 'utf8');
+const schoolMathGenJs = fs.readFileSync(path.join(srcDir, 'data', 'school-math-gen.js'), 'utf8');
+const schoolZhEnJs = fs.readFileSync(path.join(srcDir, 'data', 'school-zh-en.js'), 'utf8');
+const schoolSciSocJs = fs.readFileSync(path.join(srcDir, 'data', 'school-sci-soc.js'), 'utf8');
 const typingDojoJs = fs.readFileSync(path.join(srcDir, 'js', 'typing-dojo.js'), 'utf8');
 const simulatorsJs = fs.readFileSync(path.join(srcDir, 'js', 'simulators.js'), 'utf8');
+const schoolAdventureJs = fs.readFileSync(path.join(srcDir, 'js', 'school-adventure.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(srcDir, 'js', 'app.js'), 'utf8');
 
 const bundledHtml = `<!DOCTYPE html>
@@ -52,7 +57,7 @@ ${cssContent}
 
   <!-- Footer -->
   <footer style="text-align:center; padding:1.2rem; color:#64748b; font-size:0.84rem; font-weight:700; border-top:1px solid #e2e8f0; background:#ffffff;">
-    🚀 數位小探險家學院 (Digital Explorer Academy) ・ 專為 8 歲與 10 歲孩子打造的 Windows 11、中英注音盲打、網路搜尋與 AI 互動學園
+    🚀 數位小探險家學院 (Digital Explorer Academy) ・ 專為 8 歲與 10 歲孩子打造的 Windows 11、中英注音盲打、網路搜尋、AI 與國小全科互動學園
   </footer>
 
   <!-- Scripts Inlined in Order -->
@@ -61,6 +66,9 @@ ${threeJs}
   </script>
   <script>
 ${islandSceneJs}
+  </script>
+  <script>
+${schoolMap3dJs}
   </script>
   <script>
 ${uiModalJs}
@@ -72,10 +80,22 @@ ${typingDrillsJs}
 ${curriculumJs}
   </script>
   <script>
+${schoolMathGenJs}
+  </script>
+  <script>
+${schoolZhEnJs}
+  </script>
+  <script>
+${schoolSciSocJs}
+  </script>
+  <script>
 ${typingDojoJs}
   </script>
   <script>
 ${simulatorsJs}
+  </script>
+  <script>
+${schoolAdventureJs}
   </script>
   <script>
 ${appJs}

@@ -375,6 +375,11 @@ window.AppState = {
     }
     this.quizAnswers = {};
     this.quizMistakes = {};
+    if (window.SchoolAdventure) {
+      window.SchoolAdventure.subView = 'map';
+      window.SchoolAdventure.session = null;
+      window.SchoolAdventure.stopSpeech();
+    }
     this.stopReadAloud();
     this.syncBodyClass();
     this.save();
@@ -688,6 +693,10 @@ window.AppState = {
                 onclick="window.AppState.navigate('map')">
           🗺️ <span class="nav-tab-extra">探險</span>地圖<span class="nav-tab-count"> (${completedCount}/${totalLessons})</span>
         </button>
+        <button class="nav-tab ${this.currentView === 'school' ? 'active' : ''}"
+                onclick="window.AppState.navigate('school')">
+          🏫 國小全科<span class="nav-tab-count"> (3–6年級)</span>
+        </button>
         <button class="nav-tab ${this.currentView === 'dojo' ? 'active' : ''}"
                 onclick="window.AppState.navigate('dojo')">
           🎹 <span class="nav-tab-extra">中英</span>打字<span class="nav-tab-extra">道館</span><span class="nav-tab-count"> (${totalDrills}關)</span>
@@ -772,9 +781,16 @@ window.AppState = {
     if (this.currentView !== 'map' && window.IslandScene) {
       window.IslandScene.destroy();
     }
+    if (this.currentView !== 'school' && window.SchoolMap3D) {
+      window.SchoolMap3D.destroy();
+    }
 
     if (this.currentView === 'map') {
       this.renderWorldMap(mainEl);
+    } else if (this.currentView === 'school') {
+      if (window.SchoolAdventure) {
+        window.SchoolAdventure.render(mainEl);
+      }
     } else if (this.currentView === 'lesson') {
       this.renderLessonView(mainEl);
     } else if (this.currentView === 'dojo') {
@@ -1675,6 +1691,11 @@ window.AppState = {
       drillHistory: (raw && Array.isArray(raw.drillHistory)) ? raw.drillHistory.slice(-15) : [],
       studioChecks: (raw && raw.studioChecks && typeof raw.studioChecks === 'object' && !Array.isArray(raw.studioChecks)) ? raw.studioChecks : {}
     };
+    if (window.SchoolAdventure && typeof window.SchoolAdventure.sanitizeSchoolState === 'function') {
+      clean.school = window.SchoolAdventure.sanitizeSchoolState(raw && raw.school, fallback.id);
+    } else if (raw && raw.school && typeof raw.school === 'object' && !Array.isArray(raw.school)) {
+      clean.school = raw.school;
+    }
     return clean;
   },
 
